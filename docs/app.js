@@ -1,4 +1,5 @@
-import { catalog } from './catalog.js'
+import { checkChallenge, correctedCode } from './answers.js'
+import { catalog, arrangeLesson } from './catalog.js'
 import { icon, flag, scene } from './art.js'
 
 const app = document.querySelector('#app')
@@ -123,6 +124,9 @@ function train() {
     <div class="stats"><img src="assets/jump.webp" alt=""><b>${saved.solved.length} von ${ids.length} Aufgaben</b>${meter(saved.solved.length,ids.length)}</div>
     ${action('mix',icon('shuffle')+' 5 zufällige Aufgaben')}
     ${saved.review.length ? action('review',icon('retry')+` Fehler üben (${saved.review.length})`,'secondary') : '<p>Hier kannst du später auch deine Fehler wiederholen.</p>'}
+    <h2>Nach Aufgabentyp</h2>
+    <div class="drills">${Object.entries(formats).map(([type,[title,symbol]])=>
+      action('drill:'+type,icon(symbol,21)+title+'<span>5 Aufgaben</span>'+icon('next',16),'row')).join('')}</div>
     <h2>Nach Thema</h2>
     ${worlds.map((w,i)=>`<details ${worldOf(saved.lesson)===i?'open':''}><summary>${w.title}<span>${progress(i)} / ${w.total}</span>${icon('down',18)}</summary>
       ${w.indices.map(j=>action('repeat:'+j,lessons[j].title+`<span>${count(j)} / ${taskIds(j).length}</span>`+icon('next',16),'row')).join('')}</details>`).join('')}
@@ -137,6 +141,11 @@ function shuffle(items) {
   }
   return copy
 }
+function beginLesson(index,repeat=false) {
+  const list=taskIds(index)
+  const replay=repeat || count(index)===list.length
+  begin(replay?arrangeLesson(list,course.questions):list,repeat)
+}
 function begin(list, practice=false) {
   run = { list, practice, step:0, previous:0 }
   if (!practice && count(saved.lesson)<list.length) {
@@ -149,7 +158,9 @@ function question() {
   const id = run.list[run.step]
   const {index,task} = course.questions[id]
   const lesson = lessons[index]
-  Object.assign(run,{ id, index, lesson, task, choices:shuffle(task.options), selected:null, result:null })
+  const lines=task.type==='order'?shuffle(task.code.split('\n')):[]
+  if (lines.length && lines.join('\n')===task.code) lines.push(lines.shift())
+  Object.assign(run,{ id, index, lesson, task, choices:shuffle(task.options||[]), selected:null, result:null, lines, draft:'', feedback:'' })
   render('intro')
 }
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -175,18 +186,148 @@ function taskHeader(intro=false) {
 }
 function introduction() {
   const {lesson,task,index} = run
+  const example=snippet(task.example, 'Beispiel · ' + lesson.file)
+  const optional=task.type==='write' && (lesson.tier>0 || task.example.includes(task.code))
   return `<section class="task intro panel">
     ${taskHeader(true)}
     <div class="context">${icon('book',19)} ${course.title} · ${worlds[lesson.tier].title}</div>
     <h1>${lesson.title}</h1>
     ${courseScene(course,worldOf(index),lesson.prop)}
     <p>${escape(task.learn)}</p>
-    ${snippet(task.example, 'Beispiel · ' + lesson.file)}
+    ${optional?`<details class="example"><summary>Beispiel ansehen ${icon('down',18)}</summary>${example}</details>`:example}
     <details class="setup"><summary>${icon('bulb',18)} In Godot ${icon('down',18)}</summary><p>${escape(lesson.intro)}</p></details>
-    ${action('solve','Zur Aufgabe '+icon('next',20))}
+    ${action('solve',(formats[task.type]?.[0]||'Zur Aufgabe')+' '+icon('next',20))}
   </section>`
 }
+
+const formats = {
+  order:['Zeilen sortieren','shuffle','Ziehe die Zeilen oder nutze die Pfeile.'],
+  bug:['Fehler finden','bulb','Tippe auf die fehlerhafte Zeile.'],
+  write:['Code schreiben','train']
+}
+const shortcuts = ['()', '.', '=', ':', '""', '_', '    ']
+function inputArea() {
+  const {task,lines,selected,draft} = run
+  if (task.type==='write') return `
+    <textarea id="draft" aria-label="GDScript eingeben" placeholder="# Dein Code" rows="4" maxlength="800" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+${escape(draft)}</textarea>
+    <footer class="keys">${shortcuts.map((key,i)=>action('insert:'+i,key.trim()||'Einrücken','key')).join('')}</footer>`
+  if (task.type==='bug') return task.code.split('\n').map((line,i)=>`
+    <button class="fault" data-action="line:${i+1}" aria-pressed="${selected===i+1}">
+      <i>${i+1}</i><code>${codeLine(line)}</code><span></span>
+    </button>`).join('')
+  return lines.map((line,i)=>`
+    <div class="sortRow ${selected===i?'moved':''}" data-index="${i}">
+      <span class="grip"><i aria-hidden="true">⠿</i><code>${codeLine(line)}</code></span>
+      <button data-action="up:${i}" aria-label="Zeile ${i+1} nach oben" ${i===0?'disabled':''}>${icon('down',21)}</button>
+      <button data-action="down:${i}" aria-label="Zeile ${i+1} nach unten" ${i===lines.length-1?'disabled':''}>${icon('down',21)}</button>
+    </div>`).join('')
+}
+function ready() {
+  return run.task.type==='write' ? !!run.draft.trim() : run.selected!==null
+}
+function workshop() {
+  const {task,lesson,result,index,feedback}=run
+  const [title,symbol,tip]=formats[task.type]
+  const answer=task.type==='bug'?correctedCode(task):task.code
+  if (result==='good') return `<section class="task panel good">
+    ${taskHeader()}
+    <div aria-live="polite"><h1>${icon('check',30)}Richtig!</h1><p>${escape(task.why)}</p></div>
+    ${courseScene(course,worldOf(index),lesson.prop,true)}
+    ${snippet(answer,task.type==='bug'?'Zeile '+task.line+' korrigiert':task.type==='write'?'Musterlösung':lesson.file)}
+    ${action('again',icon('retry')+' Nochmal üben','secondary')}
+    ${action('submit','Weiter')}
+  </section>`
+  return `<section class="task panel workshop ${result||''}">
+    ${taskHeader()}
+    <div class="context">${icon(symbol,20)} ${lesson.title}</div>
+    <div><h1>${title}</h1><p>${escape(task.ask)}</p></div>
+    <div class="work">
+      <p class="tip">${task.type==='write'?`GDScript · ${task.code.includes('\n')?task.code.split('\n').length+' Zeilen':'1 Zeile'}`:tip}</p>
+      <div class="editor">
+        <div>${icon('file',18)}${lesson.file}</div>
+        <section class="inputs">${inputArea()}</section>
+      </div>
+    </div>
+    ${result==='wrong'?`<aside role="alert">
+      <p><b>${escape(feedback)}</b> ${escape(task.hint)}</p>
+      <details><summary>Musterlösung ${icon('down',18)}</summary>${snippet(answer,lesson.file)}</details>
+    </aside>`:''}
+    <button data-action="submit" class="primary" ${!ready()||result?'disabled':''}>Prüfen</button>
+  </section>`
+}
+
+function moveLine(from,to) {
+  if (from===to || to<0 || to>=run.lines.length) return
+  const [line]=run.lines.splice(from,1)
+  run.lines.splice(to,0,line)
+  run.selected=to
+  run.result=null
+  render()
+}
+
+// Restrict direct manipulation to the code, leaving the rest of the page scrollable.
+app.addEventListener('pointerdown',event=>{
+  const grip=event.target.closest('.grip')
+  if (!grip || !event.isPrimary || event.button!==0) return
+  const row=grip.parentElement
+  const rows=[...row.parentElement.children]
+  const from=rows.indexOf(row)
+  const start=event.clientY
+  let to=from
+  grip.setPointerCapture(event.pointerId)
+  grip.onpointermove=e=>{
+    if (e.pointerId!==event.pointerId) return
+    row.classList.add('dragging')
+    row.style.transform=`translateY(${e.clientY-start}px)`
+    const target=rows.findIndex((r,i)=>i!==from && e.clientY>=r.getBoundingClientRect().top && e.clientY<=r.getBoundingClientRect().bottom)
+    to=target<0?from:target
+    rows.forEach((r,i)=>r.classList.toggle('drop',i===to && to!==from))
+  }
+  grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=e=>{
+    if (e.pointerId!==event.pointerId) return
+    grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null
+    row.classList.remove('dragging')
+    row.style.transform=''
+    rows[to].classList.remove('drop')
+    if (e.type==='pointerup') moveLine(from,to)
+  }
+})
+function updateDraft(field) {
+  run.draft=field.value
+  run.result=null
+  app.querySelector('.workshop').classList.remove('wrong')
+  app.querySelector('aside')?.remove()
+  app.querySelector('[data-action="submit"]').disabled=!ready()
+}
+function insertCode(value) {
+  const field=app.querySelector('#draft')
+  const {selectionStart:start,selectionEnd:end}=field
+  const pair=value==='()'||value==='""'
+  const text=pair?value[0]+field.value.slice(start,end)+value[1]:value
+  if (field.value.length-(end-start)+text.length>field.maxLength) return
+  field.focus()
+  field.setRangeText(text,start,end,'end')
+  if (pair) field.setSelectionRange(start+1,end+1)
+  updateDraft(field)
+}
+app.addEventListener('input',e=>{
+  if (e.target.id==='draft') updateDraft(e.target)
+})
+app.addEventListener('mousedown',e=>{
+  if (e.target.closest('.key')) e.preventDefault()
+})
+app.addEventListener('beforeinput',e=>{
+  if (e.target.id!=='draft' || e.isComposing || !e.cancelable) return
+  if (e.inputType==='insertLineBreak') {
+    e.preventDefault()
+    const before=e.target.value.slice(0,e.target.selectionStart).split('\n').at(-1)
+    insertCode('\n'+before.match(/^\s*/)[0]+(before.trimEnd().endsWith(':')?'    ':''))
+  }
+})
+
 function exercise() {
+  if (run.task.type) return workshop()
   const {lesson,task,index,choices,selected,result} = run
   const ok = result==='good', wrong = result==='wrong'
   const heading = ok ? icon('check',30)+'Richtig!' : wrong ? icon('bulb',30)+'Fast!' : lesson.title
@@ -204,14 +345,15 @@ function exercise() {
   </section>`
 }
 function submit() {
-  if (!run.selected) return
+  if (run.result!=='good' && (!ready() || (run.task.type && run.result==='wrong'))) return
   if (run.result==='wrong') {
     run.selected = run.result = null
   } else if (run.result==='good') {
     run.step++
     return run.step===run.list.length ? render('finish') : question()
   } else {
-    const correct = run.selected===run.task.options[0]
+    if (run.task.type) run.feedback=checkChallenge(run)
+    const correct = run.task.type ? !run.feedback : run.selected===run.task.options[0]
     run.result = correct?'good':'wrong'
     if (correct) {
       if (!saved.solved.includes(run.id)) saved.solved.push(run.id)
@@ -297,10 +439,18 @@ document.addEventListener('click',e=>{
       const first = worlds[n].indices.find(i=>count(i)<taskIds(i).length)
       return pick(worldOf(saved.lesson)===n?saved.lesson:(first??worlds[n].indices[0]))
     }
-    case 'pick': return n===saved.lesson?begin(taskIds(n)):pick(n)
-    case 'start': return begin(taskIds(saved.lesson))
+    case 'pick': return n===saved.lesson?beginLesson(n):pick(n)
+    case 'start': return beginLesson(saved.lesson)
+    case 'drill': return begin(shuffle(ids.filter(id=>course.questions[id].task.type===arg)).slice(0,5),true)
+    case 'line':
+      run.selected=n
+      run.result=null
+      return render()
+    case 'up': return moveLine(n,n-1)
+    case 'down': return moveLine(n,n+1)
+    case 'insert': return insertCode(shortcuts[n])
     case 'mix': return begin(shuffle(ids).slice(0,5),true)
-    case 'repeat': return begin(taskIds(n),true)
+    case 'repeat': return beginLesson(n,true)
     case 'review': return begin(shuffle(saved.review),true)
     case 'choice':
       run.result = null
@@ -312,7 +462,7 @@ document.addEventListener('click',e=>{
     case 'continue': {
       saved.lesson=nextLesson()
       save()
-      return begin(taskIds(saved.lesson))
+      return beginLesson(saved.lesson)
     }
   }
 })

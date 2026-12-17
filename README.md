@@ -1,20 +1,36 @@
 # Godotlingo
 
-Eine deutschsprachige PWA für GDScript und Godot 4. Die sieben Kurse enthalten insgesamt 132 Lektionen mit 342 Aufgaben in drei frei wählbaren Schwierigkeitsstufen. Unter „Kurse“ wechselst du das Spiel, oben rechts auf dem Lernpfad die Schwierigkeit. Die letzte Lektion, gelöste Aufgaben und Fehler werden für jeden Kurs getrennt gespeichert.
+Eine deutschsprachige PWA für GDScript und Godot 4. Die sieben Kurse enthalten insgesamt 132 Lektionen mit 870 Aufgaben in drei frei wählbaren Schwierigkeitsstufen. Unter „Kurse“ wechselst du das Spiel, oben rechts auf dem Lernpfad die Schwierigkeit. Die letzte Lektion, gelöste Aufgaben und Fehler werden für jeden Kurs getrennt gespeichert.
 
 | Kurs | Themen | Aufgaben |
 | --- | --- | --- |
-| 2D-Platformer | Bewegung, Animationen, Wandsprünge, Objektpool, Spielstand | 72 |
-| 3D-FPS | Kamera, Mausblick, RayCast3D, Streuung, Raumklang | 45 |
-| 3D-RPG | Inventar, Dialogwahl, Zauber, Beute, Gruppen-KI | 45 |
-| 3D-Rennspiel | Fahrzeugphysik, Nitro, Seitendrift, Ideallinie, Geistauto | 45 |
-| 3D-Survival | Sammeln, Crafting, Wetter, Bauvorschau, Weltsaat | 45 |
-| 3D-Tower-Defense | Wege, Zielwahl, Eisturm, Flächenschaden, Vorzielen | 45 |
-| 3D-Raumflug | Schub, Schilde, Orbit, Andocken, Sprungtore | 45 |
+| 2D-Platformer | Bewegung, Animationen, Wandsprünge, Objektpool, Spielstand | 168 |
+| 3D-FPS | Kamera, Mausblick, RayCast3D, Streuung, Raumklang | 117 |
+| 3D-RPG | Inventar, Dialogwahl, Zauber, Beute, Gruppen-KI | 117 |
+| 3D-Rennspiel | Fahrzeugphysik, Nitro, Seitendrift, Ideallinie, Geistauto | 117 |
+| 3D-Survival | Sammeln, Crafting, Wetter, Bauvorschau, Weltsaat | 117 |
+| 3D-Tower-Defense | Wege, Zielwahl, Eisturm, Flächenschaden, Vorzielen | 117 |
+| 3D-Raumflug | Schub, Schilde, Orbit, Andocken, Sprungtore | 117 |
 
 Jede Stufe hat die Kartenabschnitte „Grundlagen“ und „Praxis“. Die Zahlen im Umschalter zählen vollständig gelöste Lektionen. Alle Stationen lassen sich direkt auswählen.
 
-Vor jeder Aufgabe erscheint eine kurze Erklärung mit GDScript-Beispiel. „In Godot“ zeigt zusätzlichen Kontext zur Szene. Über das Buch kannst du während der Aufgabe nachlesen. Neben Code-Lücken gibt es Fragen zum Verhalten von Code. Die Ausschnitte setzen die jeweils beschriebenen Knoten und Variablen voraus. Der Editor wertet vorgegebene Antworten aus. Die Bildszenen illustrieren die Beispiele, eine Godot-Laufzeit ist nicht enthalten.
+Vor jeder Aufgabe erscheint eine kurze Erklärung mit GDScript-Beispiel. „In Godot“ zeigt zusätzlichen Kontext zur Szene. Über das Buch kannst du während der Aufgabe nachlesen. Neben Code-Lücken gibt es Fragen zum Verhalten von Code. Die Ausschnitte setzen die jeweils beschriebenen Knoten und Variablen voraus. Die Bildszenen illustrieren die Beispiele.
+
+Jede Lektion mischt Auswahlfragen mit praktischen Aufgaben. Beim Wiederholen variiert die Reihenfolge. Ab „Fortgeschritten“ kannst du das Codebeispiel vor Schreibaufgaben selbst aufklappen. Die kurze Erklärung bleibt sichtbar. Unter „Üben“ kannst du die drei Aufgabentypen auch einzeln in Runden mit je fünf Aufgaben trainieren.
+
+- **Zeilen sortieren** – Ziehe eine Codezeile an ihre Position oder verschiebe sie mit den Pfeilen.
+- **Fehler finden** – Tippe auf die fehlerhafte Zeile. Nach der richtigen Antwort siehst du die korrigierte Fassung.
+- **Code schreiben** – Gib eine oder mehrere Zeilen ein. Über die Tasten unter dem Editor fügst du Zeichen und Einrückungen ein. Nach einem Doppelpunkt rückt die nächste Zeile automatisch ein.
+
+Nach einem Fehlversuch bleibt dein Entwurf in der geöffneten Aufgabe erhalten. Du erhältst einen Hinweis und kannst eine Musterlösung aufklappen. Die Prüfung läuft offline. Sie vergleicht GDScript mit hinterlegten Lösungsvarianten, berücksichtigt die Blockstruktur und akzeptiert z. B. sowohl `hp -= 15` als auch `hp = hp - 15`. Die App führt keinen Code in Godot aus. Andere gültige Schreibweisen können daher unerkannt bleiben.
+
+| Stufe | Schreibaufgaben pro Lektion | Schreibaufgaben insgesamt | Alle Aufgaben |
+| --- | --- | --- | --- |
+| Einsteiger | 1–2 | 58 | 246 |
+| Fortgeschritten | 2–3 | 102 | 290 |
+| Profi | 3–4 | 148 | 334 |
+
+Beim Update bleiben bisher gelöste Aufgaben und die Fehlerliste erhalten. Auch in früher abgeschlossenen Lektionen kannst du die neu hinzugekommenen Aufgaben direkt über „fortsetzen“ lösen.
 
 ## Am PC ausprobieren
 
@@ -38,9 +54,10 @@ Bei neuen Veröffentlichungen die Versionsnummer in `docs/sw.js` erhöhen und ne
 ## Entwicklung
 
 - `docs/course.js` enthält den 2D-Kurs. Die ursprünglichen 3D-Aufgaben liegen in `docs/genres.js`. `docs/guides.js` ergänzt die Einführungen und Beispielausschnitte. `docs/projects.js` enthält die zusätzlichen Praxislektionen aller Kurse. `docs/catalog.js` ordnet die Lektionen den Schwierigkeitsstufen und Speicherplätzen zu. Das erste Element jeder Antwortliste ist richtig. Die App mischt die Optionen. Bestehende Lektionen und Aufgaben behalten ihre Reihenfolge für die gespeicherten IDs. Die Anzeige folgt unabhängig davon der Reihenfolge in `course.order`.
+- `docs/challenges.js` und `docs/exercises.js` enthalten die zusätzlichen Aufgaben in der Speicherreihenfolge der Lektionen. Der erste Parameter verweist auf die passende Erklärung der Lektion. `docs/answers.js` prüft die drei Aufgabentypen lokal.
 - `docs/app.js` steuert Aufgaben, Lernpfad, Übungsrunden und Fortschritt. Layout und Symbole liegen in `docs/style.css` und `docs/art.js`.
 - Die Bilder in `docs/assets/` wurden mit dem integrierten Bildgenerator erstellt. [2D-Prompts](mockups/prompts-app.md) und [3D-Prompts](mockups/prompts-3d.md). Nunito Sans ist lokal eingebunden. [Lizenz](docs/assets/OFL.txt).
-- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` startet WebKit mit 390 × 844 Pixeln, stoppt den Testserver nach dem Erstaufruf und prüft dann den Offline-Betrieb und alle 342 Aufgaben einschließlich Einführungen. Mit installiertem Microsoft Edge läuft derselbe Test über `node test.mjs edge`.
+- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` startet WebKit mit 390 × 844 Pixeln, stoppt den Testserver nach dem Erstaufruf und prüft dann den Offline-Betrieb und alle 870 Aufgaben einschließlich Einführungen. Mit installiertem Microsoft Edge läuft derselbe Test über `node test.mjs edge`.
 
 ## Godot zum Nachlesen
 

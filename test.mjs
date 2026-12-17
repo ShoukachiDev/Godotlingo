@@ -1,8 +1,40 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium, webkit } from 'playwright'
-import { catalog } from './docs/catalog.js'
+import { checkWriting } from './docs/answers.js'
+import { catalog, arrangeLesson } from './docs/catalog.js'
 import { readdir } from 'node:fs/promises'
+
+for (const c of catalog) {
+  const oldCount=c.id==='platformer'?72:45
+  for (const [i,l] of c.lessons.entries()) {
+    assert.ok(l.ids.includes(oldCount+i))
+    assert.equal(l.tasks.filter(t=>t.type==='write').length,1+l.tier+Number(c.questions[oldCount+i].task.type==='write'))
+    const replay=arrangeLesson(l.ids,c.questions)
+    assert.notDeepEqual(replay,l.ids)
+    for(const list of [l.ids,replay]) {
+      assert.deepEqual([...list].sort(),[...l.ids].sort())
+      const types=list.map(id=>c.questions[id].task.type||'choice')
+      assert.ok(types.every((type,j)=>type!==types[j-1]))
+    }
+    for (const t of l.tasks.filter(t=>t.type==='write')) {
+      for(const solution of [t.code,...t.alternatives]) assert.equal(checkWriting(solution,t),'',solution)
+      assert.ok(checkWriting(t.code+'\npass',t))
+      if(t.code.includes(':\n')) assert.match(checkWriting(t.code.replace(/\n    /g,'\n'),t),/Einrückung/)
+      assert.equal(checkWriting(t.code.replaceAll('    ','\t'),t),'')
+    }
+  }
+  assert.deepEqual(c.lessons.flatMap(l=>l.ids).sort((a,b)=>a-b),c.ids)
+}
+const nested=catalog[0].lessons[10].tasks.find(t=>t.type==='write' && t.code.startsWith('match'))
+assert.match(checkWriting(nested.code.replace('        ','    '),nested),/Einrückung/)
+const lap=catalog[3].lessons[7].tasks.find(t=>t.code.startsWith('func elapsed'))
+assert.ok(checkWriting(lap.code.replace('1000.0','1000'),lap))
+const coins=catalog[0].questions[74].task
+assert.equal(checkWriting('body.coins=body.coins+3.0; # Bonus',coins),'')
+assert.ok(checkWriting('body.coins + = 3',coins))
+assert.ok(checkWriting('body.Coins += 3',coins))
+assert.ok(checkWriting('body.coins += 30',coins))
 
 process.env.PORT='0'
 const {server} = await import('./serve.mjs')
@@ -80,7 +112,7 @@ try {
     await checkLayout('world'+w+'-'+width)
   }
   await click('start')
-  assert.equal(await page.locator('.taskHead span').last().innerText(),'2/3')
+  assert.equal(await page.locator('.taskHead span').last().innerText(),'2/6')
   const testCourse = async(c,skipFirst=false)=>{
     for(const [position,index] of c.order.entries()){
       const l=c.lessons[index]
@@ -89,15 +121,34 @@ try {
         assert.equal(await page.locator('.intro h1').innerText(),l.title)
         assert.equal(await page.locator('.intro > p').textContent(),t.learn)
         assert.ok(t.learn.length>30 && t.example && !t.example.includes('§'))
-        assert.equal(new Set(t.options).size,3)
+        if (t.type==='write' && l.tier>0) {
+          assert.equal(await page.locator('.intro .example[open]').count(),0)
+          assert.equal(await page.locator('.intro .example code').count(),1)
+        }
+        if (!t.type) assert.equal(new Set(t.options).size,3)
         await checkLayout('intro-'+c.id+'-'+index+'-'+j)
         await click('solve')
         assert.equal(await page.locator('mark').count(),Number(t.code.includes('§')))
-        await select(t.options[0])
+        if (t.type) assert.ok(await page.locator('[data-action=submit]').isDisabled())
+        if (t.type==='order') {
+          const order=await page.locator('.grip code').allTextContents()
+          assert.notEqual(order.join('\n'),t.code)
+          for (const [pos,line] of t.code.split('\n').entries()) {
+            const from=order.indexOf(line,pos)
+            assert.ok(from>=pos)
+            for (let k=from;k>pos;k--) await click('up:'+k)
+            order.splice(pos,0,order.splice(from,1)[0])
+          }
+        } else if (t.type==='bug') {
+          assert.notEqual(t.code.split('\n')[t.line-1],t.fix)
+          await click('line:'+t.line)
+        } else if (t.type==='write') {
+          await page.fill('#draft',t.code)
+        } else await select(t.options[0])
         await checkLayout('task-'+c.id+'-'+index+'-'+j)
         await click('submit')
         assert.equal(await page.locator('.good h1').innerText(),'Richtig!')
-        if(!t.code.includes('§')) assert.equal(await page.locator('.solution').innerText(),t.options[0])
+        if(!t.type && !t.code.includes('§')) assert.equal(await page.locator('.solution').innerText(),t.options[0])
         await click('submit')
       }
       if(position<c.order.length-1) await click('continue')
@@ -112,6 +163,58 @@ try {
     console.log(c.title,c.ids.length,'OK')
   }
   await testCourse(catalog[0],true)
+  for(const type of ['bug','order','write']) {
+    await click('drill:'+type)
+    await click('solve')
+    const widget={bug:'.fault',order:'.grip',write:'#draft'}[type]
+    await page.locator(widget).first().waitFor()
+    await click('exit')
+  }
+  // Target specific old IDs for retry checks, regardless of lesson order.
+  async function reviewTask(index) {
+    await page.evaluate(id=>{
+      const key='godotlingo.platformer.v1'
+      const state=JSON.parse(localStorage.getItem(key))
+      localStorage.setItem(key,JSON.stringify({...state,review:[id]}))
+    },72+index)
+    await page.reload()
+    await status()
+    await click('train')
+    await click('review')
+    await click('solve')
+  }
+  await reviewTask(1)
+  await click('line:2')
+  await click('submit')
+  assert.equal(await page.locator('aside').evaluate(el=>getComputedStyle(el).position),'static')
+  await click('exit')
+  await click('review')
+  await click('solve')
+  await click('line:3')
+  await click('submit')
+  assert.match(await page.locator('.good code').textContent(),/velocity.y = -power/)
+  await click('exit')
+  await reviewTask(2)
+  await page.fill('#draft','</textarea><img id=unsafe>')
+  await click('submit')
+  assert.equal(await page.locator('#unsafe').count(),0)
+  assert.equal(await page.inputValue('#draft'),'</textarea><img id=unsafe>')
+  await page.locator('aside summary').click()
+  assert.match(await page.locator('aside code').textContent(),/body.coins \+= 3/)
+  await page.fill('#draft','body.coins ')
+  await click('insert:2')
+  await page.keyboard.type(' body.coins + 3')
+  await click('submit')
+  await page.locator('.good').waitFor()
+  await click('exit')
+  await reviewTask(11)
+  await page.fill('#draft','if hp <= 0:')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.inputValue('#draft'),'if hp <= 0:\n    ')
+  await page.keyboard.type('defeated.emit()')
+  await click('submit')
+  await page.locator('.good').waitFor()
+  await click('exit')
   await click('mix')
   await click('solve')
   await click('exit')
@@ -129,13 +232,13 @@ try {
   await click('course:platformer')
   await click('train')
   assert.equal(await page.locator('[data-action=review]').count(),0)
-  assert.equal(await page.locator('.stats b').innerText(),'72 von 72 Aufgaben')
+  assert.equal(await page.locator('.stats b').innerText(),'168 von 168 Aufgaben')
   for (const c of catalog.slice(1)) {
     await click('courses')
     await click('course:'+c.id)
     await click('train')
     assert.equal(await page.locator('[data-action=review]').count(),Number(c.id==='fps'))
-    assert.equal(await page.locator('.stats b').innerText(),'0 von 45 Aufgaben')
+    assert.equal(await page.locator('.stats b').innerText(),'0 von 117 Aufgaben')
     await click('map')
     for (const tier of [2,1,0]) {
       await click('levels')
@@ -149,7 +252,7 @@ try {
     await testCourse(c)
   }
   assert.deepEqual(errors,[])
-  console.log('All 342 tasks, local progress, feedback, review, all worlds and practice OK')
+  console.log('All 870 tasks, local progress, feedback, review, all worlds and practice OK')
 } finally {
   server.close()
   await browser.close()

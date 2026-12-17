@@ -1,5 +1,7 @@
 import { guides } from './guides.js'
 import { projects } from './projects.js'
+import { exercises } from './exercises.js'
+import { challenges } from './challenges.js'
 import { lessons, worlds } from './course.js'
 import { genres } from './genres.js'
 
@@ -11,6 +13,42 @@ const paths = [
   [[46,92],[26,68],[43,32]]
 ]
 
+// Keep the learning steps in each format in order. Interleave them without
+// consecutive choices or writing tasks, even in the writing-heavy final tier.
+export function arrangeLesson(ids,questions,variant) {
+  const groups = {choice:[],write:[],other:[]}
+  for (const id of ids) {
+    const {type}=questions[id].task
+    groups[!type?'choice':type==='write'?'write':'other'].push(id)
+  }
+  // Introduce short statements before combining them into full blocks.
+  const length=id=>questions[id].task.code.split('\n').length
+  groups.write.sort((a,b)=>length(a)-length(b))
+  const arrangements=[]
+  function visit(path,last) {
+    if (path.length===ids.length) {
+      arrangements.push(path)
+      return
+    }
+    for (const [key,group] of Object.entries(groups)) {
+      if (!group.length || key===last) continue
+      const id=group.shift()
+      visit([...path,id],key)
+      group.unshift(id)
+    }
+  }
+  visit([],null)
+  if (!arrangements.length) return [...ids]
+  if (variant===undefined) {
+    const different=arrangements.filter(path=>path.some((id,i)=>id!==ids[i]))
+    return different.length ? different[Math.floor(Math.random()*different.length)] : arrangements[0]
+  }
+  // Introduce the basics first when possible. Finish harder lessons with code.
+  const preferred=arrangements.filter(path=>path[0]===groups.choice[0] && path.at(-1)===groups.write.at(-1))
+  const options=preferred.length?preferred:arrangements
+  return options[variant%options.length]
+}
+
 function courseData(course) {
   const size = course.lessons.length / course.worlds.length
   // Append practice units to preserve saved lesson and question IDs. The visual
@@ -21,12 +59,30 @@ function courseData(course) {
     const baseIndex = index % course.lessons.length
     const tier = Math.floor(baseIndex / size)
     const tasks = lesson.tasks.map((task,j)=>{
-      if (chapter) return task
+      if (chapter) return {...task}
       const [example, ...steps] = guides[course.id][index]
       return {...task, example, learn:steps[j]}
     })
     const ids = tasks.map(task=>questions.push({index,task})-1)
     return {prop:course.lessons[baseIndex].prop, ...lesson, tasks, tier, chapter, ids}
+  })
+  // Allocate the new IDs after every legacy question, including practice.
+  challenges[course.id].forEach((challenge,index)=>{
+    const unit = units[index]
+    const {learn,example} = unit.tasks[challenge.step]
+    const task = {...challenge,learn,example}
+    unit.tasks.push(task)
+    unit.ids.push(questions.push({index,task})-1)
+  })
+  // Append in a separate pass so all previously stored answers keep their IDs.
+  units.forEach((unit,index)=>{
+    for (const exercise of exercises[course.id][index]) {
+      const {example,learn}=unit.tasks[exercise.step]
+      const task={...exercise,example,learn,hint:learn,why:learn}
+      unit.ids.push(questions.push({index,task})-1)
+    }
+    unit.ids=arrangeLesson(unit.ids,questions,index)
+    unit.tasks=unit.ids.map(id=>questions[id].task)
   })
   const tiers = course.worlds.map((w,i)=>{
     const indices = units.flatMap((u,j)=>u.tier===i?[j]:[])
