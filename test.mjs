@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium, webkit } from 'playwright'
 import { lessons } from './docs/course.js'
+import { catalog } from './docs/catalog.js'
+import { readdir } from 'node:fs/promises'
 
 process.env.PORT='0'
 const {server} = await import('./serve.mjs')
@@ -25,14 +27,16 @@ try {
   await page.goto(url)
   await status()
   await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>document.fonts.ready))
-  const missing = await page.evaluate(async()=>{
+  const cached = await page.evaluate(async()=>{
     const names = await caches.keys()
     const files = await (await caches.open(names[0])).keys()
     const images = files.filter(r=>/webp|png/.test(r.url))
     await Promise.all(images.map(r=>{const img=new Image();img.src=r.url;return img.decode()}))
-    return files.length
+    return files.map(r=>r.url.slice(location.href.length))
   })
-  assert.equal(missing,21)
+  const files = await readdir('docs',{recursive:true,withFileTypes:true})
+  const expected = files.filter(f=>f.isFile() && f.name!=='sw.js').map(f=>f.name)
+  assert.deepEqual(cached.map(name=>name.split('/').pop()).sort(),expected.sort())
   await click('start')
   await click('help')
   await click('dismiss')
@@ -97,8 +101,55 @@ try {
   await click('exit')
   await click('repeat:8')
   await click('exit')
+  // Change courses offline. An unfinished task and its error must stay with FPS.
+  await click('courses')
+  await click('course:fps')
+  await click('start')
+  await select('Camera2D')
+  await click('submit')
+  await click('exit')
+  await click('courses')
+  await click('course:platformer')
+  await click('train')
+  assert.equal(await page.locator('[data-action=review]').count(),0)
+  assert.equal(await page.locator('.stats b').innerText(),'36 von 36 Aufgaben')
+  for (const c of catalog.slice(1)) {
+    await click('courses')
+    await click('course:'+c.id)
+    await click('train')
+    assert.equal(await page.locator('[data-action=review]').count(),Number(c.id==='fps'))
+    assert.equal(await page.locator('.stats b').innerText(),'0 von 18 Aufgaben')
+    await click('map')
+    for (const tier of [2,1,0]) {
+      await click('levels')
+      await click('tier:'+tier)
+      await checkLayout(c.id+tier)
+    }
+    await click('start')
+    for (const [index,l] of c.lessons.entries()) {
+      for (const [j,t] of l.tasks.entries()) {
+        assert.equal(await page.locator('h1').innerText(),l.title)
+        assert.equal(new Set(t.options).size,3)
+        assert.equal(await page.locator('mark').count(),1)
+        await select(t.options[0])
+        await checkLayout(c.id+'-'+index+'-'+j)
+        await click('submit')
+        assert.equal(await page.locator('.good h1').innerText(),'Richtig!')
+        await click('submit')
+      }
+      if (index<c.lessons.length-1) await click('continue')
+    }
+    assert.equal(await page.locator('h1').innerText(),'Kurs geschafft!')
+    await page.reload()
+    await status()
+    assert.equal(await page.locator('.mapHead h1').innerText(),c.title)
+    await click('train')
+    assert.equal(await page.locator('.stats b').innerText(),'18 von 18 Aufgaben')
+    assert.equal(await page.locator('[data-action=review]').count(),0)
+    console.log(c.title,'OK')
+  }
   assert.deepEqual(errors,[])
-  console.log('All 36 tasks, local progress, feedback, review, all worlds and practice OK')
+  console.log('All 144 tasks, local progress, feedback, review, all worlds and practice OK')
 } finally {
   server.close()
   await browser.close()

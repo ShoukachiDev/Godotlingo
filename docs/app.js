@@ -1,34 +1,54 @@
-import { lessons, worlds } from './course.js'
+import { catalog } from './catalog.js'
 import { icon, flag, scene } from './art.js'
 
 const app = document.querySelector('#app')
 const modal = document.querySelector('#modal')
-const key = 'godotlingo.platformer.v1'
-const initial = { lesson: 0, solved: [], review: [] }
-const ids = lessons.flatMap((lesson,i) => lesson.tasks.map((_,j) => i*3+j))
-let saved = initial
+const currentKey = 'godotlingo.current'
 let storageOK = true
+function loadCourse(c) {
+  const state = {lesson:0, solved:[], review:[]}
+  try {
+    const data = JSON.parse(localStorage.getItem(c.key))
+    if (Number.isInteger(data?.lesson) && c.lessons[data.lesson]) state.lesson=data.lesson
+    for (const k of ['solved','review']) {
+      if (Array.isArray(data?.[k])) state[k]=c.ids.filter(id=>data[k].includes(id))
+    }
+  } catch { storageOK = false }
+  return state
+}
+const states = new Map(catalog.map(c=>[c.id,loadCourse(c)]))
+let course = catalog[0]
 try {
-  const data = JSON.parse(localStorage.getItem(key))
-  if (data && lessons[data.lesson] && Array.isArray(data.solved) && Array.isArray(data.review)) {
-    saved = { lesson:data.lesson, solved:ids.filter(i=>data.solved.includes(i)), review:ids.filter(i=>data.review.includes(i)) }
-  }
+  const current = localStorage.getItem(currentKey)
+  course = catalog.find(c=>c.id===current) || course
 } catch { storageOK = false }
 
+let {lessons, worlds, ids} = course
+let saved = states.get(course.id)
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify(saved))
+    localStorage.setItem(course.key, JSON.stringify(saved))
+    localStorage.setItem(currentKey, course.id)
     storageOK = true
   } catch { storageOK = false }
 }
+function selectCourse(id) {
+  course=catalog.find(c=>c.id===id)
+  lessons=course.lessons
+  worlds=course.worlds
+  ids=course.ids
+  saved=states.get(course.id)
+  save()
+  render('map')
+}
 let offline = 'loading'
 let page = 'map'
+let libraryScroll = 0
 let run
-const worldOf = i => Math.floor(i/4)
-const lessonOf = id => Math.floor(id/3)
-const taskIds = i => [3*i, 3*i+1, 3*i+2]
+const worldOf = i => lessons[i].tier
+const taskIds = i => lessons[i].ids
 const count = i => taskIds(i).filter(id=>saved.solved.includes(id)).length
-const progress = w => saved.solved.filter(id=>worldOf(lessonOf(id))===w).length
+const progress = w => worlds[w].indices.reduce((total,i)=>total+count(i),0)
 const meter = (n,total) => `<span class="meter" role="progressbar" aria-label="Fortschritt" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${n/total*100}%"></i></span>`
 const action = (id,text,cls='primary') => `<button data-action="${id}" class="${cls}">${text}</button>`
 const small = (id,name,label) => `<button class="small" data-action="${id}" aria-label="${label}">${icon(name)}</button>`
@@ -48,34 +68,42 @@ function tabs() {
 }
 function tiers() {
   return `<div class="tiers">${worlds.map((w,i)=>`<button class="tier ${worldOf(saved.lesson)===i?'current':''}" data-action="tier:${i}">
-    <img src="assets/map${i}.webp" alt=""><span><b>${w.title}</b><small>${w.subtitle}</small></span>${icon('next',20)}</button>`).join('')}</div>`
+    <img class="tone${i}" src="${w.image}" alt=""><span><b>${w.title}</b><small>${w.subtitle}</small></span>${icon('next',20)}</button>`).join('')}</div>`
+}
+function courseScene(c, tier, prop, success=false) {
+  if(c.dimension==='2D') return scene(tier,prop,success)
+  return `<div class="scene panorama tone${tier}" style="background-image:url(assets/${c.id}-scene.webp)" aria-hidden="true"></div>`
 }
 function courses() {
   return `<section class="course panel">${brand()}
     <h1>Meine Kurse</h1>
-    <button class="banner" data-action="map">${scene(0,'coin',true)}
-      <span class="bannerInfo"><b>Platformer</b><span>${saved.solved.length} / 36</span>${meter(saved.solved.length,36)}</span>
-    </button>
-    <h2>Schwierigkeit</h2>${tiers()}
-    ${action('map','Zum Lernpfad')}
+    <div class="library">${catalog.map(c=>{
+      const done = states.get(c.id).solved.length
+      return `<button class="banner" data-action="course:${c.id}" aria-pressed="${course===c}">
+        ${courseScene(c,0,'coin',true)}
+        <span class="badge">${c.dimension}</span>
+        <span class="bannerInfo"><b>${c.title}</b><span>${done} / ${c.ids.length}</span>${meter(done,c.ids.length)}</span>
+      </button>`
+    }).join('')}</div>
   </section>`
 }
 function mapView() {
   const l = saved.lesson
   const w = worldOf(l)
-  const {title,points} = worlds[w]
-  const label = count(l)===3 ? 'wiederholen' : count(l) ? 'fortsetzen' : 'üben'
+  const {title,points,image,indices} = worlds[w]
+  const label = count(l)===taskIds(l).length ? 'wiederholen' : count(l) ? 'fortsetzen' : 'üben'
   return `<section class="map panel">
-    <header class="mapHead">${small('courses','back','Zu den Kursen')}<h1>Platformer</h1>
+    <header class="mapHead">${small('courses','back','Zu den Kursen')}<h1>${course.title}</h1>
     ${action('levels',title+icon('down',18),'dropdown')}</header>
-    <div class="world" style="background-image:url(assets/map${w}.webp)">
+    <div class="world"><div class="terrain ${course.dimension==='3D'?'tone'+w:''}" style="background-image:url(${image})"></div>
       ${points.map(([x,y],j)=>{
-        const i = w*4+j
+        const i = indices[j]
+        const total = taskIds(i).length
         const active = l===i
         const n = count(i)
-        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:${x}%;top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${n} von 3 gelöst">
-          ${active?'<img src="assets/back.webp" alt="">':''}${flag(active,n===3)}
-          <span>${lessons[i].title}${n>0&&n<3?`<i style="width:${n/3*100}%"></i>`:''}</span>
+        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:${x}%;top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${n} von ${total} gelöst">
+          ${active?'<img src="assets/back.webp" alt="">':''}${flag(active,n===total)}
+          <span>${lessons[i].title}${n>0&&n<total?`<i style="width:${n/total*100}%"></i>`:''}</span>
         </button>`
       }).join('')}
     </div>
@@ -83,13 +111,13 @@ function mapView() {
   </section>`
 }
 function train() {
-  return `<section class="train panel"><h1>Üben</h1>
-    <div class="stats"><img src="assets/jump.webp" alt=""><b>${saved.solved.length} von 36 Aufgaben</b>${meter(saved.solved.length,36)}</div>
+  return `<section class="train panel"><h1>Üben · ${course.title}</h1>
+    <div class="stats"><img src="assets/jump.webp" alt=""><b>${saved.solved.length} von ${ids.length} Aufgaben</b>${meter(saved.solved.length,ids.length)}</div>
     ${action('mix',icon('shuffle')+' 5 zufällige Aufgaben')}
     ${saved.review.length ? action('review',icon('retry')+` Fehler üben (${saved.review.length})`,'secondary') : '<p>Hier kannst du später auch deine Fehler wiederholen.</p>'}
     <h2>Nach Thema</h2>
-    ${worlds.map((w,i)=>`<details ${worldOf(saved.lesson)===i?'open':''}><summary>${w.title}<span>${progress(i)} / 12</span>${icon('down',18)}</summary>
-      ${lessons.slice(i*4,i*4+4).map((l,j)=>action('repeat:'+(i*4+j),l.title+`<span>${count(i*4+j)} / 3</span>`+icon('next',16),'row')).join('')}</details>`).join('')}
+    ${worlds.map((w,i)=>`<details ${worldOf(saved.lesson)===i?'open':''}><summary>${w.title}<span>${progress(i)} / ${w.total}</span>${icon('down',18)}</summary>
+      ${w.indices.map(j=>action('repeat:'+j,lessons[j].title+`<span>${count(j)} / ${taskIds(j).length}</span>`+icon('next',16),'row')).join('')}</details>`).join('')}
   </section>`
 }
 
@@ -103,7 +131,7 @@ function shuffle(items) {
 }
 function begin(list, practice=false) {
   run = { list, practice, step:0, previous:0 }
-  if (!practice && count(saved.lesson)<3) {
+  if (!practice && count(saved.lesson)<list.length) {
     run.list = list.filter(id=>!saved.solved.includes(id))
     run.previous = list.length-run.list.length
   }
@@ -111,15 +139,14 @@ function begin(list, practice=false) {
 }
 function question() {
   const id = run.list[run.step]
-  const index = lessonOf(id)
+  const {index,task} = course.questions[id]
   const lesson = lessons[index]
-  const task = lesson.tasks[id%3]
   Object.assign(run,{ id, index, lesson, task, choices:shuffle(task.options), selected:null, result:null })
   render('task')
 }
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function codeLine(line) {
-  return line.split(/("[^"]*"|\b(?:var|const|func|if|and|true|false|enum|match|signal|return|[0-9.]+)\b|§)/g)
+  return line.split(/("[^"]*"|\b(?:var|const|func|if|and|not|while|extends|await|true|false|enum|match|signal|return|[0-9.]+)\b|§)/g)
     .map((token,i)=>{
       if (token==='§') return `<mark class="${run.result||''}">${escape(run.selected||'')}</mark>`
       if (i%2===0) return escape(token)
@@ -139,7 +166,7 @@ function exercise() {
       ${meter(previous+step+Number(ok),list.length+previous)}
       <span>${previous+step+1}/${list.length+previous}</span>${small('help','book','Lernhilfe')}</header>
     <div aria-live="polite"><h1>${heading}</h1><p>${info}</p></div>
-    ${scene(worldOf(index),lesson.prop,ok)}
+    ${courseScene(course,worldOf(index),lesson.prop,ok)}
     <div class="editor"><div>${icon('file',18)}${lesson.file}</div>
       <code>${task.code.split('\n').map((line,i)=>`<span class="line"><i>${i+1}</i><span>${codeLine(line)}</span></span>`).join('')}</code>
     </div>
@@ -168,22 +195,24 @@ function submit() {
 function nextLesson() {
   for (let i=1;i<=lessons.length;i++) {
     const next = (saved.lesson+i)%lessons.length
-    if (count(next)<3) return next
+    if (count(next)<taskIds(next).length) return next
   }
   return -1
 }
 function finish() {
   const w = worldOf(run.index)
   const next = nextLesson()
-  const title = run.practice?'Runde geschafft!':next<0?'Kurs geschafft!':progress(w)===12?'Welt geschafft!':'Lektion geschafft!'
-  return `<section class="finish panel">${scene(w,'flag',true)}
-    <h1>${title}</h1><p>${run.practice?run.list.length+' Aufgaben gelöst':run.lesson.title+' · 3 von 3 gelöst'}</p>
-    <div class="stats"><b>Platformer · ${saved.solved.length} von 36</b>${meter(saved.solved.length,36)}</div>
+  const title = run.practice?'Runde geschafft!':next<0?'Kurs geschafft!':progress(w)===worlds[w].total?'Welt geschafft!':'Lektion geschafft!'
+  return `<section class="finish panel">${courseScene(course,w,'flag',true)}
+    <h1>${title}</h1><p>${run.practice?run.list.length+' Aufgaben gelöst':run.lesson.title+' · '+run.lesson.ids.length+' von '+run.lesson.ids.length+' gelöst'}</p>
+    <div class="stats"><b>${course.title} · ${saved.solved.length} von ${ids.length}</b>${meter(saved.solved.length,ids.length)}</div>
     ${run.practice?action('train','Zurück zum Üben'):next<0?action('map','Zum Lernpfad'):
     action('continue','Weiter zu „'+lessons[next].title+'“')+action('map','Zum Lernpfad','secondary')}
   </section>`
 }
 function render(view=page) {
+  const library = app.querySelector('.library')
+  if (library) libraryScroll = library.scrollTop
   const changed = page!==view
   page=view
   const focus = page==='task'||page==='finish'
@@ -191,6 +220,7 @@ function render(view=page) {
   app.innerHTML = (focus ? (page==='task'?exercise():finish()) :
     `<div class="shell">${courses()}${page==='train'?train():mapView()}${tabs()}</div>`) +
     (storageOK?'':'<p role="alert">Speichern fehlgeschlagen. Dein Fortschritt bleibt nur in dieser Sitzung erhalten.</p>')
+  if (!focus) app.querySelector('.library').scrollTop = libraryScroll
   updateStatus()
   if (changed||focus) window.scrollTo(0,0)
 }
@@ -200,7 +230,7 @@ function popup(title,body) {
 }
 function offlineInfo() {
   const status = {loading:'Offline-Dateien werden geladen …',ready:'Offline bereit',error:'Offline-Dateien fehlen'}[offline]
-  popup(status,`<p>${offline==='ready'?'Der gesamte Platformer-Kurs ist auf diesem Gerät gespeichert.':'Öffne die App über HTTPS mit Internetverbindung und warte, bis die Wolke einen Haken zeigt.'}</p>
+  popup(status,`<p>${offline==='ready'?'Alle sieben Kurse sind auf diesem Gerät gespeichert.':'Öffne die App über HTTPS mit Internetverbindung und warte, bis die Wolke einen Haken zeigt.'}</p>
     <h3>Auf dem iPhone</h3><p>Wähle in Safari „Teilen“ und „Zu Home-Bildschirm hinzufügen“. Aktiviere „Als Web-App öffnen“, falls angezeigt. Starte die App dort einmal online und prüfe den Haken erneut.</p>
     <p>Der Lernstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren.</p>${offline==='error'?action('reload','Neu laden'):''}`)
 }
@@ -224,11 +254,12 @@ document.addEventListener('click',e=>{
     case 'offline': return offlineInfo()
     case 'reload': return location.reload()
     case 'help': return popup(run.lesson.title,`<p>${run.lesson.intro}</p><h3>Tipp</h3><p>${run.task.hint}</p>`+action('dismiss','Zur Aufgabe'))
+    case 'course': return selectCourse(arg)
     case 'levels': return popup('Schwierigkeit',tiers())
     case 'courses': case 'map': case 'train': return render(cmd)
     case 'tier': {
-      const first = [0,1,2,3].map(j=>n*4+j).find(i=>count(i)<3)
-      return pick(worldOf(saved.lesson)===n?saved.lesson:(first??n*4))
+      const first = worlds[n].indices.find(i=>count(i)<taskIds(i).length)
+      return pick(worldOf(saved.lesson)===n?saved.lesson:(first??worlds[n].indices[0]))
     }
     case 'pick': return n===saved.lesson?begin(taskIds(n)):pick(n)
     case 'start': return begin(taskIds(saved.lesson))
@@ -254,6 +285,7 @@ render()
 async function checkCache() {
   const existing = await navigator.serviceWorker.getRegistration()
   if (!existing?.active) await navigator.serviceWorker.register('./sw.js')
+  else existing.update().catch(()=>{})
   const registration = await navigator.serviceWorker.ready
   return new Promise(resolve=>{
     const channel = new MessageChannel()

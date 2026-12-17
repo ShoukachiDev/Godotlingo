@@ -1,6 +1,18 @@
 # Godotlingo
 
-Eine deutschsprachige PWA für GDScript und Godot 4. Im Platformer-Kurs sind drei Schwierigkeitsstufen mit jeweils vier Lektionen und zwölf Aufgaben enthalten. Alle Stationen lassen sich direkt auswählen. Das Buch in der Aufgabe öffnet Erklärungen und Tipps. Der Editor wertet vorgegebene Antworten aus. Die Bildszenen illustrieren die Beispiele, eine Godot-Laufzeit ist nicht enthalten.
+Eine deutschsprachige PWA für GDScript und Godot 4. Die sieben Kurse enthalten insgesamt 144 Aufgaben in drei frei wählbaren Schwierigkeitsstufen. Unter „Kurse“ wechselst du das Spiel, oben rechts auf dem Lernpfad die Schwierigkeit. Die letzte Lektion, gelöste Aufgaben und Fehler werden für jeden Kurs getrennt gespeichert.
+
+| Kurs | Themen | Aufgaben |
+| --- | --- | --- |
+| 2D-Platformer | Bewegung, Sprungpuffer, Bosskampf | 36 |
+| 3D-FPS | Kamera, RayCast3D, Nachladen | 18 |
+| 3D-RPG | Inventar, Quests, Wegfindung | 18 |
+| 3D-Rennspiel | Fahrzeugphysik, Runden, Geistauto | 18 |
+| 3D-Survival | Sammeln, Crafting, Bauraster | 18 |
+| 3D-Tower-Defense | Wege, Zielwahl, Wellen | 18 |
+| 3D-Raumflug | Schub, Sensoren, Andocken | 18 |
+
+Alle Stationen lassen sich direkt auswählen. Das Buch in der Aufgabe öffnet Erklärungen und Tipps. Der Editor wertet vorgegebene Antworten aus. Die Bildszenen illustrieren die Beispiele, eine Godot-Laufzeit ist nicht enthalten.
 
 ## Am PC ausprobieren
 
@@ -10,7 +22,7 @@ Im Projektordner mit Node.js `node serve.mjs` starten. [Lokale Vorschau](http://
 
 1. Den Inhalt von `docs/` auf einem HTTPS-Server bereitstellen. Die Dateien funktionieren auch unter einem Unterpfad. Es gibt keinen Build-Schritt. Wer die ZIP-Datei verwendet, entpackt sie so, dass index.html im gewünschten Webverzeichnis liegt.
 2. In Safari die HTTPS-Adresse mit abschließendem Schrägstrich öffnen. „Teilen“ und „Zu Home-Bildschirm hinzufügen“ wählen, gegebenenfalls „Als Web-App öffnen“ aktivieren und auf „Hinzufügen“ tippen. [Apple-Anleitung](https://support.apple.com/de-de/guide/iphone/iphea86e5236/ios)
-3. Die App **vom Home-Bildschirm einmal online starten**. Unter „Kurse“ die Wolke antippen. Erst wenn „Offline bereit“ erscheint, sind alle Dateien für den Kurs zwischengespeichert.
+3. Die App **vom Home-Bildschirm einmal online starten**. Unter „Kurse“ die Wolke antippen. Erst wenn „Offline bereit“ erscheint, sind alle Dateien für alle sieben Kurse zwischengespeichert.
 4. Zum Test eine Aufgabe lösen, die App beenden, im Flugmodus auch WLAN ausschalten und die App erneut vom Home-Bildschirm öffnen. Der Lernpfad zeigt die zuletzt gewählte Lektion. Bei teilweise gelösten Lektionen geht es mit der nächsten offenen Aufgabe weiter.
 
 Der Fortschritt und die Fehlerliste liegen lokal im jeweiligen App-Speicher. Es gibt keine Anmeldung, Synchronisierung oder externen Inhaltsdienste. Beim Löschen der Websitedaten oder einem Wechsel der Adresse kann der Lernstand verloren gehen. Falls Offline-Dateien fehlen, die App mit Internetzugang erneut öffnen und die Wolke kontrollieren.
@@ -23,11 +35,13 @@ Bei neuen Veröffentlichungen die Versionsnummer in `docs/sw.js` erhöhen und ne
 
 ## Entwicklung
 
-- `docs/course.js` enthält die Kursinhalte. Das erste Element jeder Antwortliste ist richtig. Die App mischt die Optionen. Die IDs für den Lernstand hängen von der Reihenfolge der Lektionen und Aufgaben ab.
+- `docs/course.js` enthält den 2D-Kurs. Die 3D-Aufgaben liegen in `docs/genres.js`. `docs/catalog.js` ordnet die Lektionen den Schwierigkeitsstufen und Speicherplätzen zu. Das erste Element jeder Antwortliste ist richtig. Die App mischt die Optionen. Die IDs für den Lernstand hängen von der Reihenfolge der Lektionen und Aufgaben ab.
 - `docs/app.js` steuert Aufgaben, Lernpfad, Übungsrunden und Fortschritt. Layout und Symbole liegen in `docs/style.css` und `docs/art.js`.
-- Die Bilder in `docs/assets/` wurden mit dem integrierten Bildgenerator erstellt. [Prompts](mockups/prompts-app.md). Nunito Sans ist lokal eingebunden. [Lizenz](docs/assets/OFL.txt).
-- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` startet WebKit mit 390 × 844 Pixeln, stoppt den Testserver nach dem Erstaufruf und prüft dann den Offline-Betrieb und alle 36 Aufgaben. Mit installiertem Microsoft Edge läuft derselbe Test über `node test.mjs edge`.
+- Die Bilder in `docs/assets/` wurden mit dem integrierten Bildgenerator erstellt. [2D-Prompts](mockups/prompts-app.md) und [3D-Prompts](mockups/prompts-3d.md). Nunito Sans ist lokal eingebunden. [Lizenz](docs/assets/OFL.txt).
+- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` startet WebKit mit 390 × 844 Pixeln, stoppt den Testserver nach dem Erstaufruf und prüft dann den Offline-Betrieb und alle 144 Aufgaben. Mit installiertem Microsoft Edge läuft derselbe Test über `node test.mjs edge`.
 
 ## Godot zum Nachlesen
 
 [CharacterBody2D](https://docs.godotengine.org/en/stable/classes/class_characterbody2d.html) · [Input](https://docs.godotengine.org/en/stable/classes/class_input.html) · [Signal](https://docs.godotengine.org/en/stable/classes/class_signal.html) · [Globale Funktionen](https://docs.godotengine.org/en/stable/classes/class_%40globalscope.html)
+
+[RayCast3D](https://docs.godotengine.org/en/stable/classes/class_raycast3d.html) · [NavigationAgent3D](https://docs.godotengine.org/en/stable/classes/class_navigationagent3d.html) · [VehicleBody3D](https://docs.godotengine.org/en/stable/classes/class_vehiclebody3d.html) · [Area3D](https://docs.godotengine.org/en/stable/classes/class_area3d.html) · [PathFollow3D](https://docs.godotengine.org/en/stable/classes/class_pathfollow3d.html) · [RigidBody3D](https://docs.godotengine.org/en/stable/classes/class_rigidbody3d.html)

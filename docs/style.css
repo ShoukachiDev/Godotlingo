@@ -37,6 +37,10 @@ nav [aria-current]{color:var(--mint)}
 .map{gap:12px}
 .mapHead{gap:0}
 .mapHead h1{font-size:clamp(21px,6.65vw,29px)}
+.mapHead h1{min-width:0;line-height:1.04;padding-right:5px}
+.terrain{position:absolute;inset:0;background-size:100% 100%;border-radius:inherit}
+.tone1{filter:hue-rotate(-22deg) saturate(1.13)}
+.tone2{filter:hue-rotate(38deg) brightness(.78) saturate(1.23)}
 .mapHead button:first-child{width:34px}
 .mapHead button:first-child svg{width:29px;height:29px;stroke-width:3}
 .dropdown{margin-left:auto;border:2px solid var(--mint);border-radius:11px;gap:5px;font-weight:900;font-size:clamp(13px,3.8vw,16px);min-height:38px;padding:4px 10px;background:#1a2539}
@@ -66,7 +70,17 @@ nav [aria-current]{color:var(--mint)}
 .tier span{flex:1}
 .tier b{display:block;font-size:19px;font-weight:920;line-height:1.25}
 .tier small{display:block;font-size:14px;color:var(--muted);font-weight:650}
-.course>.primary{margin-top:auto}
+.library{display:grid;gap:14px;padding:3px}
+.library .banner{width:100%;height:clamp(156px,44vw,209px)}
+.banner[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:1px}
+.badge{position:absolute;top:11px;left:12px;padding:3px 9px;border-radius:8px;font-size:14px;font-weight:950;background:#10192ee8;border:1px solid #ffffff3b}
+.banner[aria-pressed=true] .badge{color:var(--mint)}
+.bannerInfo{padding:42px 15px 13px;background:linear-gradient(transparent,#0b1429eb 77%)}
+.bannerInfo b{font-size:24px}
+.bannerInfo span{font-size:15px}
+.banner .scene img{bottom:42%;height:36%}
+.scene.panorama{background-position:72% center}
+.task .panorama{max-height:184px}
 .stats{padding:20px;line-height:2;font-size:18px}
 .stats img{width:58px;float:right;margin:-3px 0 0 10px}
 .stats .meter{width:auto;margin-top:8px}
@@ -161,8 +175,9 @@ dialog p{margin-top:7px}
   .shell{max-width:none;display:grid;grid-template-columns: 1fr 1.07fr;grid-template-rows:1fr auto;gap:0 36px;min-height:min(850px,92vh)}
   .shell .panel,main.view-map .course,main.view-train .course,main.view-courses .map{display:flex}
   .course{grid-column:1;grid-row:1;gap:14px}
-  .course .banner{max-height:310px}
-  .course>.primary{display:none}
+  .course{height:clamp(520px,calc(92vh - 92px),758px)}
+  .library{overflow-y:auto;scrollbar-color:#50617b transparent;scrollbar-width:thin;padding-right:10px;overscroll-behavior:contain}
+  .library .banner{height:161px}
   .shell>.map,.shell>.train{grid-column:2;grid-row:1/3;background:#111827;padding:18px 20px 22px;border-radius:28px;border:1px solid #313d55;box-shadow:0 20px 55px #060e1e55}
   .mapHead button:first-child{display:none}
   .world{max-height:none}
