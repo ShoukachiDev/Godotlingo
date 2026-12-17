@@ -1,9 +1,9 @@
 // Increase this version when publishing a changed bundle.
 const prefix = 'godotlingo:' + self.registration.scope + ':'
-const version = prefix + '2'
+const version = prefix + '3'
 const files = [
   'index.html', 'style.css', 'app.js', 'art.js', 'course.js', 'manifest.webmanifest',
-  'catalog.js','genres.js',
+  'catalog.js','genres.js','guides.js','projects.js',
   ...['fps','rpg','racing','survival','tower','space'].flatMap(id=>[
     'assets/'+id+'-map.webp','assets/'+id+'-scene.webp'
   ]),

@@ -35,6 +35,24 @@ nav{display:flex;position:sticky;bottom:0;background:var(--base);box-shadow:0 10
 nav button{flex:1;flex-direction:column;gap:3px;font-size:14px;color:var(--muted);height:54px}
 nav [aria-current]{color:var(--mint)}
 .map{gap:12px}
+.chapters{display:flex;padding:4px;gap:4px;border:1px solid var(--line);border-radius:15px;background:#0c1323}
+.chapters button{flex:1;min-height:42px;border-radius:11px;font-size:15px;color:var(--muted)}
+.chapters span{font-size:13px;font-weight:700}
+.chapters [aria-pressed=true]{color:var(--mint);background:#253749}
+.intro .context,.solution{display:flex;align-items:center;gap:8px;color:var(--mint);font-weight:850;font-size:15px}
+.setup{background:none;border:none}
+.setup summary{padding:10px 0;color:var(--muted);font-size:16px;min-height:44px}
+.setup summary svg:last-child{margin-left:auto}
+.setup[open] summary svg:first-child{transform:none}
+.task .setup p{font-size:16px;padding-bottom:8px}
+.task.intro{gap:clamp(10px,1.6vh,16px)}
+.task.intro .scene{max-height:180px}
+.task.intro h1{margin-bottom:0}
+.task.intro p{line-height:1.45}
+dialog .editor{margin-top:16px}
+dialog code{font-size:14px}
+dialog .line i{flex-basis:26px}
+.solution{align-self:center;font-size:19px}
 .mapHead{gap:0}
 .mapHead h1{font-size:clamp(21px,6.65vw,29px)}
 .mapHead h1{min-width:0;line-height:1.04;padding-right:5px}

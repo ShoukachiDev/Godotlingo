@@ -90,18 +90,26 @@ function courses() {
 function mapView() {
   const l = saved.lesson
   const w = worldOf(l)
-  const {title,points,image,indices} = worlds[w]
+  const {title,points,image,chapters} = worlds[w]
+  const chapter = lessons[l].chapter
+  const indices = chapters[chapter].indices
   const label = count(l)===taskIds(l).length ? 'wiederholen' : count(l) ? 'fortsetzen' : 'üben'
   return `<section class="map panel">
     <header class="mapHead">${small('courses','back','Zu den Kursen')}<h1>${course.title}</h1>
     ${action('levels',title+icon('down',18),'dropdown')}</header>
+    <div class="chapters" role="group" aria-label="Kartenabschnitt">
+      ${chapters.map((part,j)=>{
+        const done = part.indices.filter(i=>count(i)===taskIds(i).length).length
+        return `<button data-action="chapter:${j}" aria-pressed="${chapter===j}">${part.title}<span>${done}/${part.indices.length}</span></button>`
+      }).join('')}
+    </div>
     <div class="world"><div class="terrain ${course.dimension==='3D'?'tone'+w:''}" style="background-image:url(${image})"></div>
       ${points.map(([x,y],j)=>{
         const i = indices[j]
         const total = taskIds(i).length
         const active = l===i
         const n = count(i)
-        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:${x}%;top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${n} von ${total} gelöst">
+        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:min(${x}%, calc(100% - 146px));top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${n} von ${total} gelöst">
           ${active?'<img src="assets/back.webp" alt="">':''}${flag(active,n===total)}
           <span>${lessons[i].title}${n>0&&n<total?`<i style="width:${n/total*100}%"></i>`:''}</span>
         </button>`
@@ -142,34 +150,55 @@ function question() {
   const {index,task} = course.questions[id]
   const lesson = lessons[index]
   Object.assign(run,{ id, index, lesson, task, choices:shuffle(task.options), selected:null, result:null })
-  render('task')
+  render('intro')
 }
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function codeLine(line) {
-  return line.split(/("[^"]*"|\b(?:var|const|func|if|and|not|while|extends|await|true|false|enum|match|signal|return|[0-9.]+)\b|§)/g)
+  return line.split(/("[^"]*"|\b(?:var|const|func|if|and|not|while|extends|await|else|elif|for|in|is|true|false|enum|match|signal|return|[0-9.]+)\b|§)/g)
     .map((token,i)=>{
       if (token==='§') return `<mark class="${run.result||''}">${escape(run.selected||'')}</mark>`
       if (i%2===0) return escape(token)
       const cls = /^(true|false|")/.test(token)?'str':/^\d/.test(token)?'num':'kw'
-      return `<span class="${cls}">${token}</span>`
+      return `<span class="${cls}">${escape(token)}</span>`
     }).join('')
 }
+function snippet(source, label) {
+  return `<div class="editor"><div>${icon('file',18)}${label}</div>
+    <code>${source.split('\n').map((line,i)=>`<span class="line"><i>${i+1}</i><span>${codeLine(line)}</span></span>`).join('')}</code>
+  </div>`
+}
+function taskHeader(intro=false) {
+  const {step,list,previous,result} = run
+  return `<header class="taskHead">${small('exit','close','Aufgabe verlassen')}
+    ${meter(previous+step+Number(result==='good'),list.length+previous)}
+    <span>${previous+step+1}/${list.length+previous}</span>${intro?'':small('help','book','Lernhilfe')}</header>`
+}
+function introduction() {
+  const {lesson,task,index} = run
+  return `<section class="task intro panel">
+    ${taskHeader(true)}
+    <div class="context">${icon('book',19)} ${course.title} · ${worlds[lesson.tier].title}</div>
+    <h1>${lesson.title}</h1>
+    ${courseScene(course,worldOf(index),lesson.prop)}
+    <p>${escape(task.learn)}</p>
+    ${snippet(task.example, 'Beispiel · ' + lesson.file)}
+    <details class="setup"><summary>${icon('bulb',18)} In Godot ${icon('down',18)}</summary><p>${escape(lesson.intro)}</p></details>
+    ${action('solve','Zur Aufgabe '+icon('next',20))}
+  </section>`
+}
 function exercise() {
-  const {lesson,task,index,choices,selected,result,step,list,previous} = run
+  const {lesson,task,index,choices,selected,result} = run
   const ok = result==='good', wrong = result==='wrong'
   const heading = ok ? icon('check',30)+'Richtig!' : wrong ? icon('bulb',30)+'Fast!' : lesson.title
   const info = ok ? task.why : wrong ? task.hint : task.ask
   const stacked = choices.some(s=>s.length>7)
   const answers = choices.map((c,i)=>`<button class="choice" data-action="choice:${i}" aria-pressed="${c===selected}">${escape(c)}</button>`).join('')
   return `<section class="task panel ${result||''}">
-    <header class="taskHead">${small('exit','close','Aufgabe verlassen')}
-      ${meter(previous+step+Number(ok),list.length+previous)}
-      <span>${previous+step+1}/${list.length+previous}</span>${small('help','book','Lernhilfe')}</header>
+    ${taskHeader()}
     <div aria-live="polite"><h1>${heading}</h1><p>${info}</p></div>
     ${courseScene(course,worldOf(index),lesson.prop,ok)}
-    <div class="editor"><div>${icon('file',18)}${lesson.file}</div>
-      <code>${task.code.split('\n').map((line,i)=>`<span class="line"><i>${i+1}</i><span>${codeLine(line)}</span></span>`).join('')}</code>
-    </div>
+    ${snippet(task.code,lesson.file)}
+    ${ok&&!task.code.includes('§')?`<div class="solution">${icon('check',19)}${escape(selected)}</div>`:''}
     ${ok ? action('again',icon('retry')+' Nochmal üben','secondary') : `<div class="choices ${stacked?'stacked':''}">${answers}</div>`}
     <button data-action="submit" class="primary" ${!selected?'disabled':''}>${ok?'Weiter':wrong?'Nochmal versuchen':'Prüfen'}</button>
   </section>`
@@ -193,8 +222,9 @@ function submit() {
   render()
 }
 function nextLesson() {
+  const position = course.order.indexOf(saved.lesson)
   for (let i=1;i<=lessons.length;i++) {
-    const next = (saved.lesson+i)%lessons.length
+    const next = course.order[(position+i)%lessons.length]
     if (count(next)<taskIds(next).length) return next
   }
   return -1
@@ -215,9 +245,9 @@ function render(view=page) {
   if (library) libraryScroll = library.scrollTop
   const changed = page!==view
   page=view
-  const focus = page==='task'||page==='finish'
+  const focus = ['intro','task','finish'].includes(page)
   app.className='view-'+page
-  app.innerHTML = (focus ? (page==='task'?exercise():finish()) :
+  app.innerHTML = (focus ? ({intro:introduction,task:exercise,finish})[page]() :
     `<div class="shell">${courses()}${page==='train'?train():mapView()}${tabs()}</div>`) +
     (storageOK?'':'<p role="alert">Speichern fehlgeschlagen. Dein Fortschritt bleibt nur in dieser Sitzung erhalten.</p>')
   if (!focus) app.querySelector('.library').scrollTop = libraryScroll
@@ -253,7 +283,13 @@ document.addEventListener('click',e=>{
     case 'dismiss': return
     case 'offline': return offlineInfo()
     case 'reload': return location.reload()
-    case 'help': return popup(run.lesson.title,`<p>${run.lesson.intro}</p><h3>Tipp</h3><p>${run.task.hint}</p>`+action('dismiss','Zur Aufgabe'))
+    case 'solve': return render('task')
+    case 'help': return popup(run.lesson.title,`<p>${escape(run.lesson.intro)}</p><h3>So funktioniert es</h3><p>${escape(run.task.learn)}</p>${snippet(run.task.example,'GDScript · Beispiel')}${action('dismiss','Zurück zur Aufgabe')}`)
+    case 'chapter': {
+      if (lessons[saved.lesson].chapter===n) return
+      const {indices} = worlds[worldOf(saved.lesson)].chapters[n]
+      return pick(indices.find(i=>count(i)<taskIds(i).length)??indices[0])
+    }
     case 'course': return selectCourse(arg)
     case 'levels': return popup('Schwierigkeit',tiers())
     case 'courses': case 'map': case 'train': return render(cmd)

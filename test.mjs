@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium, webkit } from 'playwright'
-import { lessons } from './docs/course.js'
 import { catalog } from './docs/catalog.js'
 import { readdir } from 'node:fs/promises'
 
@@ -38,7 +37,11 @@ try {
   const expected = files.filter(f=>f.isFile() && f.name!=='sw.js').map(f=>f.name)
   assert.deepEqual(cached.map(name=>name.split('/').pop()).sort(),expected.sort())
   await click('start')
+  await page.locator('.setup summary').click()
+  assert.equal(await page.locator('.setup p').innerText(),catalog[0].lessons[0].intro)
+  await click('solve')
   await click('help')
+  assert.equal(await page.locator('dialog code').count(),1)
   await click('dismiss')
   await select('const')
   await click('submit')
@@ -46,6 +49,7 @@ try {
   await click('exit')
   await click('train')
   await click('review')
+  await click('solve')
   await select('var')
   await click('submit')
   await click('submit')
@@ -77,34 +81,47 @@ try {
   }
   await click('start')
   assert.equal(await page.locator('.taskHead span').last().innerText(),'2/3')
-  for(const [i,l] of lessons.entries()) {
-    for(const [j,t] of l.tasks.entries()) {
-      if(!i&&!j) continue
-      assert.equal(await page.locator('h1').innerText(),l.title)
-      assert.equal(t.code.split('§').length,2)
-      await select(t.options[0])
-      await checkLayout('task'+i+'-'+j)
-      await click('submit')
-      assert.equal(await page.locator('.good h1').innerText(),'Richtig!')
-      await click('submit')
+  const testCourse = async(c,skipFirst=false)=>{
+    for(const [position,index] of c.order.entries()){
+      const l=c.lessons[index]
+      for(const [j,t] of l.tasks.entries()){
+        if(skipFirst && index===0 && j===0) continue
+        assert.equal(await page.locator('.intro h1').innerText(),l.title)
+        assert.equal(await page.locator('.intro > p').textContent(),t.learn)
+        assert.ok(t.learn.length>30 && t.example && !t.example.includes('§'))
+        assert.equal(new Set(t.options).size,3)
+        await checkLayout('intro-'+c.id+'-'+index+'-'+j)
+        await click('solve')
+        assert.equal(await page.locator('mark').count(),Number(t.code.includes('§')))
+        await select(t.options[0])
+        await checkLayout('task-'+c.id+'-'+index+'-'+j)
+        await click('submit')
+        assert.equal(await page.locator('.good h1').innerText(),'Richtig!')
+        if(!t.code.includes('§')) assert.equal(await page.locator('.solution').innerText(),t.options[0])
+        await click('submit')
+      }
+      if(position<c.order.length-1) await click('continue')
     }
-    await checkLayout('finish'+i)
-    if(i<11) await click('continue')
+    assert.equal(await page.locator('h1').innerText(),'Kurs geschafft!')
+    await page.reload()
+    await status()
+    assert.equal(await page.locator('.mapHead h1').innerText(),c.title)
+    await click('train')
+    assert.equal(await page.locator('.stats b').innerText(),c.ids.length+' von '+c.ids.length+' Aufgaben')
+    assert.equal(await page.locator('[data-action=review]').count(),0)
+    console.log(c.title,c.ids.length,'OK')
   }
-  assert.equal(await page.locator('h1').innerText(),'Kurs geschafft!')
-  await page.reload()
-  await status()
-  await click('train')
-  await checkLayout('practice')
-  assert.equal(await page.locator('.stats b').innerText(),'36 von 36 Aufgaben')
+  await testCourse(catalog[0],true)
   await click('mix')
+  await click('solve')
   await click('exit')
   await click('repeat:8')
+  await click('solve')
   await click('exit')
-  // Change courses offline. An unfinished task and its error must stay with FPS.
   await click('courses')
   await click('course:fps')
   await click('start')
+  await click('solve')
   await select('Camera2D')
   await click('submit')
   await click('exit')
@@ -112,44 +129,27 @@ try {
   await click('course:platformer')
   await click('train')
   assert.equal(await page.locator('[data-action=review]').count(),0)
-  assert.equal(await page.locator('.stats b').innerText(),'36 von 36 Aufgaben')
+  assert.equal(await page.locator('.stats b').innerText(),'72 von 72 Aufgaben')
   for (const c of catalog.slice(1)) {
     await click('courses')
     await click('course:'+c.id)
     await click('train')
     assert.equal(await page.locator('[data-action=review]').count(),Number(c.id==='fps'))
-    assert.equal(await page.locator('.stats b').innerText(),'0 von 18 Aufgaben')
+    assert.equal(await page.locator('.stats b').innerText(),'0 von 45 Aufgaben')
     await click('map')
     for (const tier of [2,1,0]) {
       await click('levels')
       await click('tier:'+tier)
       await checkLayout(c.id+tier)
+      await click('chapter:1')
+      await checkLayout('practice-'+c.id+tier)
+      await click('chapter:0')
     }
     await click('start')
-    for (const [index,l] of c.lessons.entries()) {
-      for (const [j,t] of l.tasks.entries()) {
-        assert.equal(await page.locator('h1').innerText(),l.title)
-        assert.equal(new Set(t.options).size,3)
-        assert.equal(await page.locator('mark').count(),1)
-        await select(t.options[0])
-        await checkLayout(c.id+'-'+index+'-'+j)
-        await click('submit')
-        assert.equal(await page.locator('.good h1').innerText(),'Richtig!')
-        await click('submit')
-      }
-      if (index<c.lessons.length-1) await click('continue')
-    }
-    assert.equal(await page.locator('h1').innerText(),'Kurs geschafft!')
-    await page.reload()
-    await status()
-    assert.equal(await page.locator('.mapHead h1').innerText(),c.title)
-    await click('train')
-    assert.equal(await page.locator('.stats b').innerText(),'18 von 18 Aufgaben')
-    assert.equal(await page.locator('[data-action=review]').count(),0)
-    console.log(c.title,'OK')
+    await testCourse(c)
   }
   assert.deepEqual(errors,[])
-  console.log('All 144 tasks, local progress, feedback, review, all worlds and practice OK')
+  console.log('All 342 tasks, local progress, feedback, review, all worlds and practice OK')
 } finally {
   server.close()
   await browser.close()
