@@ -1,3 +1,5 @@
+import { t } from './language.js'
+
 // Compare the small, explicitly authored GDScript exercises without running
 // learner input. Preserve token boundaries, string contents and block structure.
 function tokens(line, floatDivisor) {
@@ -35,28 +37,31 @@ function logicalLines(input,floatDivisor) {
 function mismatch(parts,target,i) {
   const pos=target.findIndex((v,j)=>v!==parts[j])
   const expected=target[pos], entered=parts[pos]
-  let reason='Vergleiche deine Schreibweise mit dem Beispiel.'
+  let reason=t('Vergleiche deine Schreibweise mit dem Beispiel.','Compare your code with the example.')
   if (entered && expected?.toLowerCase()===entered.toLowerCase()) {
-    reason='Achte auf Groß- und Kleinschreibung.'
+    reason=t('Achte auf Groß- und Kleinschreibung.','Check your capitalization.')
   } else if (expected?.startsWith('"')) {
-    reason='Prüfe den Text und die Anführungszeichen.'
+    reason=t('Prüfe den Text und die Anführungszeichen.','Check the text and quotation marks.')
   } else if (/^\d/.test(expected) && /^\d/.test(entered)) {
-    reason='Prüfe den Zahlenwert.'
+    reason=t('Prüfe den Zahlenwert.','Check the number.')
   } else if (['=', '==', '<', '>', '<=', '>=', '+', '-', '*', '/'].includes(expected)) {
-    reason='Prüfe den Operator.'
+    reason=t('Prüfe den Operator.','Check the operator.')
   } else if (['(',')','[',']'].includes(expected)) {
-    reason='Überprüfe die Klammern.'
+    reason=t('Überprüfe die Klammern.','Check the parentheses or brackets.')
   } else if (pos===-1) {
-    reason='Hinter der Anweisung steht noch etwas.'
+    reason=t('Hinter der Anweisung steht noch etwas.','Remove the extra text after the statement.')
   }
-  return `Zeile ${i+1} · ${reason}`
+  return `${t('Zeile','Line')} ${i+1} · ${reason}`
 }
 
 function compare(source, expected) {
   const floatDivisor=/\/\s*\d+\.0\b/.test(expected)
   const actual = logicalLines(source,floatDivisor)
   const target = logicalLines(expected,floatDivisor)
-  if (actual.length!==target.length) return 'Schreibe genau '+(target.length===1?'eine Codezeile.':target.length+' Codezeilen.')
+  if (actual.length!==target.length) return t(
+    'Schreibe genau '+(target.length===1?'eine Codezeile.':target.length+' Codezeilen.'),
+    'Write exactly '+(target.length===1?'one line of code.':target.length+' lines of code.')
+  )
   const base = actual[0].indent
   let indentUnit
   for (const [i,row] of actual.entries()) {
@@ -64,8 +69,9 @@ function compare(source, expected) {
     const depth=ref.indent.length/4
     if (depth===1) indentUnit ??= row.indent.slice(base.length)
     if ((depth && !indentUnit) || row.indent!==base+(indentUnit||'').repeat(depth))
-      return `Prüfe die Einrückung in Zeile ${i+1}. Ein Block wird gleichmäßig eingerückt.`
-    if (ref.parts.at(-1)===':' && row.parts.at(-1)!==':') return 'Am Ende des Blockkopfs fehlt der Doppelpunkt.'
+      return t(`Prüfe die Einrückung in Zeile ${i+1}. Ein Block wird gleichmäßig eingerückt.`,
+        `Check the indentation on line ${i+1}. Indent each block consistently.`)
+    if (ref.parts.at(-1)===':' && row.parts.at(-1)!==':') return t('Am Ende des Blockkopfs fehlt der Doppelpunkt.','Add a colon at the end of the block header.')
     if (ref.parts.length!==row.parts.length || ref.parts.some((v,j)=>v!==row.parts[j]))
       return mismatch(row.parts,ref.parts,i)
   }
@@ -86,12 +92,12 @@ export function correctedCode(task) {
 export function checkChallenge(run) {
   const {task,lines,selected,draft}=run
   switch(task.type) {
-    case 'bug': return selected===task.line?'':'Diese Zeile ist korrekt.'
+    case 'bug': return selected===task.line?'':t('Diese Zeile ist korrekt.','This line is correct.')
     case 'write': return checkWriting(draft,task)
     case 'order': {
       const expected=task.code.split('\n')
       const first=lines.findIndex((line,i)=>line!==expected[i])
-      return first===-1?'':`Schau noch einmal auf Zeile ${first+1}.`
+      return first===-1?'':t(`Schau noch einmal auf Zeile ${first+1}.`,`Check line ${first+1} again.`)
     }
   }
 }

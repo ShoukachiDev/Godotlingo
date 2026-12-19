@@ -1,6 +1,10 @@
 # Godotlingo
 
-Eine deutschsprachige PWA für GDScript und Godot 4. Die sieben Kurse enthalten insgesamt 132 Lektionen mit 870 Aufgaben in drei frei wählbaren Schwierigkeitsstufen. Unter „Kurse“ wechselst du das Spiel, oben rechts auf dem Lernpfad die Schwierigkeit. Die letzte Lektion, gelöste Aufgaben und Fehler werden für jeden Kurs getrennt gespeichert.
+[English version](README.en.md)
+
+Godotlingo ist eine deutsch- und englischsprachige PWA für GDScript und Godot 4. Die sieben Kurse enthalten insgesamt 132 Lektionen mit 870 Aufgaben in drei frei wählbaren Schwierigkeitsstufen. Unter „Kurse“ wechselst du das Spiel, oben rechts auf dem Lernpfad die Schwierigkeit. Die letzte Lektion, gelöste Aufgaben und Fehler werden für jeden Kurs getrennt gespeichert.
+
+Über das **Sprachmenü mit der Weltkugel** kannst du jederzeit zwischen Deutsch und English wechseln, auch offline, während einer Aufgabe und in geöffneten Dialogen. Beim ersten Start ist Deutsch ausgewählt. Die App merkt sich deine Auswahl auf diesem Gerät. Beide Sprachen teilen sich den Lernstand. Beim Umschalten bleiben die aktuelle Aufgabe, deine Antwort, die Zeilenreihenfolge und dein Codeentwurf erhalten.
 
 | Kurs | Themen | Aufgaben |
 | --- | --- | --- |
@@ -40,7 +44,7 @@ Im Projektordner mit Node.js `node serve.mjs` starten. [Lokale Vorschau](http://
 
 1. Den Inhalt von `docs/` auf einem HTTPS-Server bereitstellen. Die Dateien funktionieren auch unter einem Unterpfad. Es gibt keinen Build-Schritt. Wer die ZIP-Datei verwendet, entpackt sie so, dass index.html im gewünschten Webverzeichnis liegt.
 2. In Safari die HTTPS-Adresse mit abschließendem Schrägstrich öffnen. „Teilen“ und „Zu Home-Bildschirm hinzufügen“ wählen, gegebenenfalls „Als Web-App öffnen“ aktivieren und auf „Hinzufügen“ tippen. [Apple-Anleitung](https://support.apple.com/de-de/guide/iphone/iphea86e5236/ios)
-3. Die App **vom Home-Bildschirm einmal online starten**. Unter „Kurse“ die Wolke antippen. Erst wenn „Offline bereit“ erscheint, sind alle Dateien für alle sieben Kurse zwischengespeichert.
+3. Die App **vom Home-Bildschirm einmal online starten**. Oben rechts die Wolke antippen. Erst wenn „Offline bereit“ erscheint, sind alle Dateien für alle sieben Kurse in beiden Sprachen zwischengespeichert.
 4. Zum Test eine Aufgabe lösen, die App beenden, im Flugmodus auch WLAN ausschalten und die App erneut vom Home-Bildschirm öffnen. Der Lernpfad zeigt die zuletzt gewählte Lektion. Bei teilweise gelösten Lektionen geht es mit der nächsten offenen Aufgabe weiter.
 
 Der Fortschritt und die Fehlerliste liegen lokal im jeweiligen App-Speicher. Es gibt keine Anmeldung, Synchronisierung oder externen Inhaltsdienste. Beim Löschen der Websitedaten oder einem Wechsel der Adresse kann der Lernstand verloren gehen. Falls Offline-Dateien fehlen, die App mit Internetzugang erneut öffnen und die Wolke kontrollieren.
@@ -53,11 +57,12 @@ Bei neuen Veröffentlichungen die Versionsnummer in `docs/sw.js` erhöhen und ne
 
 ## Entwicklung
 
+- Alle Änderungen an sichtbaren Texten und Lerninhalten werden in Deutsch und Englisch gepflegt. Für Oberfläche, Bedienhilfen und Rückmeldungen der Codeprüfung beide Texte zusammen mit `t(de, en)` aus `docs/language.js` angeben. Für Lerninhalte den deutschen Originaltext und die englische Übersetzung in `docs/english.js` zusammenhalten. Bei Textänderungen auch den zugehörigen Schlüssel aktualisieren. Fachbegriffe, Codebezeichner und die gespeicherten IDs bleiben sprachübergreifend gleich. Übersetzte Zeichenketten in Codebeispielen müssen zu den Antworten passen.
 - `docs/course.js` enthält den 2D-Kurs. Die ursprünglichen 3D-Aufgaben liegen in `docs/genres.js`. `docs/guides.js` ergänzt die Einführungen und Beispielausschnitte. `docs/projects.js` enthält die zusätzlichen Praxislektionen aller Kurse. `docs/catalog.js` ordnet die Lektionen den Schwierigkeitsstufen und Speicherplätzen zu. Das erste Element jeder Antwortliste ist richtig. Die App mischt die Optionen. Bestehende Lektionen und Aufgaben behalten ihre Reihenfolge für die gespeicherten IDs. Die Anzeige folgt unabhängig davon der Reihenfolge in `course.order`.
 - `docs/challenges.js` und `docs/exercises.js` enthalten die zusätzlichen Aufgaben in der Speicherreihenfolge der Lektionen. Der erste Parameter verweist auf die passende Erklärung der Lektion. `docs/answers.js` prüft die drei Aufgabentypen lokal.
 - `docs/app.js` steuert Aufgaben, Lernpfad, Übungsrunden und Fortschritt. Layout und Symbole liegen in `docs/style.css` und `docs/art.js`.
 - Die Bilder in `docs/assets/` wurden mit dem integrierten Bildgenerator erstellt. [2D-Prompts](mockups/prompts-app.md) und [3D-Prompts](mockups/prompts-3d.md). Nunito Sans ist lokal eingebunden. [Lizenz](docs/assets/OFL.txt).
-- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` startet WebKit mit 390 × 844 Pixeln, stoppt den Testserver nach dem Erstaufruf und prüft dann den Offline-Betrieb und alle 870 Aufgaben einschließlich Einführungen. Mit installiertem Microsoft Edge läuft derselbe Test über `node test.mjs edge`.
+- Nur für die Tests werden `npm install` und `npx playwright install webkit` benötigt. `npm test` prüft die deutsche und `npm run test:en` die englische Version. Beide starten WebKit mit 390 × 844 Pixeln, prüfen den Sprachwechsel, stoppen den Testserver und testen alle 870 Aufgaben einschließlich Einführungen offline. Mit installiertem Microsoft Edge laufen dieselben Tests über `node test.mjs edge` und `node test.mjs edge en`.
 
 ## Godot zum Nachlesen
 

@@ -1,11 +1,16 @@
 import { checkChallenge, correctedCode } from './answers.js'
-import { catalog, arrangeLesson } from './catalog.js'
+import { language, setLanguage, t } from './language.js'
+import { catalog as germanCatalog, englishCatalog, arrangeLesson } from './catalog.js'
 import { icon, flag, scene } from './art.js'
 
 const app = document.querySelector('#app')
 const modal = document.querySelector('#modal')
 const currentKey = 'godotlingo.current'
+const languageKey = 'godotlingo.language'
 let storageOK = true
+try { setLanguage(localStorage.getItem(languageKey)) } catch { storageOK = false }
+const currentCatalog = () => language==='en' ? englishCatalog : germanCatalog
+let catalog = currentCatalog()
 function loadCourse(c) {
   const state = {lesson:0, solved:[], review:[]}
   try {
@@ -33,12 +38,15 @@ function save() {
     storageOK = true
   } catch { storageOK = false }
 }
-function selectCourse(id) {
+function bindCourse(id) {
   course=catalog.find(c=>c.id===id)
   lessons=course.lessons
   worlds=course.worlds
   ids=course.ids
   saved=states.get(course.id)
+}
+function selectCourse(id) {
+  bindCourse(id)
   save()
   render('map')
 }
@@ -50,21 +58,35 @@ const worldOf = i => lessons[i].tier
 const taskIds = i => lessons[i].ids
 const count = i => taskIds(i).filter(id=>saved.solved.includes(id)).length
 const progress = w => worlds[w].indices.reduce((total,i)=>total+count(i),0)
-const meter = (n,total) => `<span class="meter" role="progressbar" aria-label="Fortschritt" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${n/total*100}%"></i></span>`
+const fraction = (n,total) => n+t(' von ',' of ')+total
+const solved = (n,total) => fraction(n,total)+t(' gelöst',' solved')
+const meter = (n,total) => `<span class="meter" role="progressbar" aria-label="${t('Fortschritt','Progress')}" aria-valuenow="${n}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${n/total*100}%"></i></span>`
 const action = (id,text,cls='primary') => `<button data-action="${id}" class="${cls}">${text}</button>`
 const small = (id,name,label) => `<button class="small" data-action="${id}" aria-label="${label}">${icon(name)}</button>`
-function brand() {
-  return `<header class="brand"><img src="assets/face.webp" alt="">Godotlingo<button class="cloud" data-action="offline" aria-label="Offline-Status"></button></header>`
+function languagePicker() {
+  return `<label class="language">${icon('globe',19)}
+    <select aria-label="${t('Sprache','Language')}">
+      <option lang="de" value="de" ${language==='de'?'selected':''}>Deutsch</option>
+      <option lang="en" value="en" ${language==='en'?'selected':''}>English</option>
+    </select>${icon('down',16)}</label>`
+}
+function toolbar() {
+  document.documentElement.lang = language
+  document.title = 'Godotlingo · '+t('GDScript lernen','Learn GDScript')
+  document.querySelector('.toolbar').innerHTML = `
+    <div class="brand"><img src="assets/face.webp" alt="">Godotlingo</div>
+    ${languagePicker()}
+    <button class="cloud" data-action="offline" aria-label="${t('Offline-Status','Offline status')}"></button>`
 }
 function updateStatus() {
   document.querySelectorAll('.cloud').forEach(el=>{
     el.innerHTML = icon(offline==='ready'?'ready':'cloud',29)
     el.classList.toggle('ready', offline==='ready')
-    el.setAttribute('aria-label',offline==='ready'?'Offline bereit':'Offline-Status')
+    el.setAttribute('aria-label',offline==='ready'?t('Offline bereit','Ready offline'):t('Offline-Status','Offline status'))
   })
 }
 function tabs() {
-  return `<nav aria-label="Hauptmenü">${[['courses','Kurse'],['map','Lernpfad'],['train','Üben']].map(([id,title])=>
+  return `<nav aria-label="${t('Hauptmenü','Main menu')}">${[['courses',t('Kurse','Courses')],['map',t('Lernpfad','Learning path')],['train',t('Üben','Practice')]].map(([id,title])=>
     `<button data-action="${id}" ${page===id?'aria-current="page"':''}>${icon(id,27)}${title}</button>`).join('')}</nav>`
 }
 function tiers() {
@@ -76,8 +98,8 @@ function courseScene(c, tier, prop, success=false) {
   return `<div class="scene panorama tone${tier}" style="background-image:url(assets/${c.id}-scene.webp)" aria-hidden="true"></div>`
 }
 function courses() {
-  return `<section class="course panel">${brand()}
-    <h1>Meine Kurse</h1>
+  return `<section class="course panel">
+    <h1>${t('Meine Kurse','My courses')}</h1>
     <div class="library">${catalog.map(c=>{
       const done = states.get(c.id).solved.length
       return `<button class="banner" data-action="course:${c.id}" aria-pressed="${course===c}">
@@ -94,11 +116,11 @@ function mapView() {
   const {title,points,image,chapters} = worlds[w]
   const chapter = lessons[l].chapter
   const indices = chapters[chapter].indices
-  const label = count(l)===taskIds(l).length ? 'wiederholen' : count(l) ? 'fortsetzen' : 'üben'
+  const label = count(l)===taskIds(l).length ? t('wiederholen','Review') : count(l) ? t('fortsetzen','Continue') : t('üben','Practice')
   return `<section class="map panel">
-    <header class="mapHead">${small('courses','back','Zu den Kursen')}<h1>${course.title}</h1>
+    <header class="mapHead">${small('courses','back',t('Zu den Kursen','Back to courses'))}<h1>${course.title}</h1>
     ${action('levels',title+icon('down',18),'dropdown')}</header>
-    <div class="chapters" role="group" aria-label="Kartenabschnitt">
+    <div class="chapters" role="group" aria-label="${t('Kartenabschnitt','Map section')}">
       ${chapters.map((part,j)=>{
         const done = part.indices.filter(i=>count(i)===taskIds(i).length).length
         return `<button data-action="chapter:${j}" aria-pressed="${chapter===j}">${part.title}<span>${done}/${part.indices.length}</span></button>`
@@ -110,24 +132,24 @@ function mapView() {
         const total = taskIds(i).length
         const active = l===i
         const n = count(i)
-        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:min(${x}%, calc(100% - 146px));top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${n} von ${total} gelöst">
+        return `<button data-action="pick:${i}" class="stop ${active?'active':''}" style="left:min(${x}%, calc(100% - 146px));top:${y}%" aria-pressed="${active}" aria-label="${lessons[i].title}, ${solved(n,total)}">
           ${active?'<img src="assets/back.webp" alt="">':''}${flag(active,n===total)}
           <span>${lessons[i].title}${n>0&&n<total?`<i style="width:${n/total*100}%"></i>`:''}</span>
         </button>`
       }).join('')}
     </div>
-    ${action('start',lessons[l].title+' '+label)}
+    ${action('start',t(lessons[l].title+' '+label,label+' · '+lessons[l].title))}
   </section>`
 }
 function train() {
-  return `<section class="train panel"><h1>Üben · ${course.title}</h1>
-    <div class="stats"><img src="assets/jump.webp" alt=""><b>${saved.solved.length} von ${ids.length} Aufgaben</b>${meter(saved.solved.length,ids.length)}</div>
-    ${action('mix',icon('shuffle')+' 5 zufällige Aufgaben')}
-    ${saved.review.length ? action('review',icon('retry')+` Fehler üben (${saved.review.length})`,'secondary') : '<p>Hier kannst du später auch deine Fehler wiederholen.</p>'}
-    <h2>Nach Aufgabentyp</h2>
-    <div class="drills">${Object.entries(formats).map(([type,[title,symbol]])=>
-      action('drill:'+type,icon(symbol,21)+title+'<span>5 Aufgaben</span>'+icon('next',16),'row')).join('')}</div>
-    <h2>Nach Thema</h2>
+  return `<section class="train panel"><h1>${t('Üben · ','Practice · ')}${course.title}</h1>
+    <div class="stats"><img src="assets/jump.webp" alt=""><b>${fraction(saved.solved.length,ids.length)} ${t('Aufgaben','tasks')}</b>${meter(saved.solved.length,ids.length)}</div>
+    ${action('mix',icon('shuffle')+t(' 5 zufällige Aufgaben',' 5 random tasks'))}
+    ${saved.review.length ? action('review',icon('retry')+` ${t('Fehler üben','Review mistakes')} (${saved.review.length})`,'secondary') : `<p>${t('Hier kannst du später auch deine Fehler wiederholen.','You can review your mistakes here once you have some.')}</p>`}
+    <h2>${t('Nach Aufgabentyp','By task type')}</h2>
+    <div class="drills">${Object.entries(formats()).map(([type,[title,symbol]])=>
+      action('drill:'+type,icon(symbol,21)+title+'<span>'+t('5 Aufgaben','5 tasks')+'</span>'+icon('next',16),'row')).join('')}</div>
+    <h2>${t('Nach Thema','By topic')}</h2>
     ${worlds.map((w,i)=>`<details ${worldOf(saved.lesson)===i?'open':''}><summary>${w.title}<span>${progress(i)} / ${w.total}</span>${icon('down',18)}</summary>
       ${w.indices.map(j=>action('repeat:'+j,lessons[j].title+`<span>${count(j)} / ${taskIds(j).length}</span>`+icon('next',16),'row')).join('')}</details>`).join('')}
   </section>`
@@ -180,13 +202,13 @@ function snippet(source, label) {
 }
 function taskHeader(intro=false) {
   const {step,list,previous,result} = run
-  return `<header class="taskHead">${small('exit','close','Aufgabe verlassen')}
+  return `<header class="taskHead">${small('exit','close',t('Aufgabe verlassen','Exit task'))}
     ${meter(previous+step+Number(result==='good'),list.length+previous)}
-    <span>${previous+step+1}/${list.length+previous}</span>${intro?'':small('help','book','Lernhilfe')}</header>`
+    <span>${previous+step+1}/${list.length+previous}</span>${intro?'':small('help','book',t('Lernhilfe','Lesson help'))}</header>`
 }
 function introduction() {
   const {lesson,task,index} = run
-  const example=snippet(task.example, 'Beispiel · ' + lesson.file)
+  const example=snippet(task.example, t('Beispiel · ','Example · ') + lesson.file)
   const optional=task.type==='write' && (lesson.tier>0 || task.example.includes(task.code))
   return `<section class="task intro panel">
     ${taskHeader(true)}
@@ -194,24 +216,26 @@ function introduction() {
     <h1>${lesson.title}</h1>
     ${courseScene(course,worldOf(index),lesson.prop)}
     <p>${escape(task.learn)}</p>
-    ${optional?`<details class="example"><summary>Beispiel ansehen ${icon('down',18)}</summary>${example}</details>`:example}
+    ${optional?`<details class="example"><summary>${t('Beispiel ansehen','View example')} ${icon('down',18)}</summary>${example}</details>`:example}
     <details class="setup"><summary>${icon('bulb',18)} In Godot ${icon('down',18)}</summary><p>${escape(lesson.intro)}</p></details>
-    ${action('solve',(formats[task.type]?.[0]||'Zur Aufgabe')+' '+icon('next',20))}
+    ${action('solve',(formats()[task.type]?.[0]||t('Zur Aufgabe','Start task'))+' '+icon('next',20))}
   </section>`
 }
 
-const formats = {
-  order:['Zeilen sortieren','shuffle','Ziehe die Zeilen oder nutze die Pfeile.'],
-  bug:['Fehler finden','bulb','Tippe auf die fehlerhafte Zeile.'],
-  write:['Code schreiben','train']
+function formats() {
+  return {
+    order:[t('Zeilen sortieren','Order the lines'),'shuffle',t('Ziehe die Zeilen oder nutze die Pfeile.','Drag the lines or use the arrows.')],
+    bug:[t('Fehler finden','Find the bug'),'bulb',t('Tippe auf die fehlerhafte Zeile.','Tap the line with the bug.')],
+    write:[t('Code schreiben','Write code'),'train']
+  }
 }
 const shortcuts = ['()', '.', '=', ':', '""', '_', '    ']
 function inputArea() {
   const {task,lines,selected,draft} = run
   if (task.type==='write') return `
-    <textarea id="draft" aria-label="GDScript eingeben" placeholder="# Dein Code" rows="4" maxlength="800" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+    <textarea id="draft" aria-label="${t('GDScript eingeben','Enter GDScript')}" placeholder="${t('# Dein Code','# Your code')}" rows="4" maxlength="800" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
 ${escape(draft)}</textarea>
-    <footer class="keys">${shortcuts.map((key,i)=>action('insert:'+i,key.trim()||'Einrücken','key')).join('')}</footer>`
+    <footer class="keys">${shortcuts.map((key,i)=>action('insert:'+i,key.trim()||t('Einrücken','Indent'),'key')).join('')}</footer>`
   if (task.type==='bug') return task.code.split('\n').map((line,i)=>`
     <button class="fault" data-action="line:${i+1}" aria-pressed="${selected===i+1}">
       <i>${i+1}</i><code>${codeLine(line)}</code><span></span>
@@ -219,8 +243,8 @@ ${escape(draft)}</textarea>
   return lines.map((line,i)=>`
     <div class="sortRow ${selected===i?'moved':''}" data-index="${i}">
       <span class="grip"><i aria-hidden="true">⠿</i><code>${codeLine(line)}</code></span>
-      <button data-action="up:${i}" aria-label="Zeile ${i+1} nach oben" ${i===0?'disabled':''}>${icon('down',21)}</button>
-      <button data-action="down:${i}" aria-label="Zeile ${i+1} nach unten" ${i===lines.length-1?'disabled':''}>${icon('down',21)}</button>
+      <button data-action="up:${i}" aria-label="${t(`Zeile ${i+1} nach oben`,`Move line ${i+1} up`)}" ${i===0?'disabled':''}>${icon('down',21)}</button>
+      <button data-action="down:${i}" aria-label="${t(`Zeile ${i+1} nach unten`,`Move line ${i+1} down`)}" ${i===lines.length-1?'disabled':''}>${icon('down',21)}</button>
     </div>`).join('')
 }
 function ready() {
@@ -228,22 +252,22 @@ function ready() {
 }
 function workshop() {
   const {task,lesson,result,index,feedback}=run
-  const [title,symbol,tip]=formats[task.type]
+  const [title,symbol,tip]=formats()[task.type]
   const answer=task.type==='bug'?correctedCode(task):task.code
   if (result==='good') return `<section class="task panel good">
     ${taskHeader()}
-    <div aria-live="polite"><h1>${icon('check',30)}Richtig!</h1><p>${escape(task.why)}</p></div>
+    <div aria-live="polite"><h1>${icon('check',30)}${t('Richtig!','Correct!')}</h1><p>${escape(task.why)}</p></div>
     ${courseScene(course,worldOf(index),lesson.prop,true)}
-    ${snippet(answer,task.type==='bug'?'Zeile '+task.line+' korrigiert':task.type==='write'?'Musterlösung':lesson.file)}
-    ${action('again',icon('retry')+' Nochmal üben','secondary')}
-    ${action('submit','Weiter')}
+    ${snippet(answer,task.type==='bug'?t(`Zeile ${task.line} korrigiert`,`Line ${task.line} corrected`):task.type==='write'?t('Musterlösung','Sample solution'):lesson.file)}
+    ${action('again',icon('retry')+t(' Nochmal üben',' Practice again'),'secondary')}
+    ${action('submit',t('Weiter','Continue'))}
   </section>`
   return `<section class="task panel workshop ${result||''}">
     ${taskHeader()}
     <div class="context">${icon(symbol,20)} ${lesson.title}</div>
     <div><h1>${title}</h1><p>${escape(task.ask)}</p></div>
     <div class="work">
-      <p class="tip">${task.type==='write'?`GDScript · ${task.code.includes('\n')?task.code.split('\n').length+' Zeilen':'1 Zeile'}`:tip}</p>
+      <p class="tip">${task.type==='write'?`GDScript · ${task.code.includes('\n')?task.code.split('\n').length+t(' Zeilen',' lines'):t('1 Zeile','1 line')}`:tip}</p>
       <div class="editor">
         <div>${icon('file',18)}${lesson.file}</div>
         <section class="inputs">${inputArea()}</section>
@@ -251,9 +275,9 @@ function workshop() {
     </div>
     ${result==='wrong'?`<aside role="alert">
       <p><b>${escape(feedback)}</b> ${escape(task.hint)}</p>
-      <details><summary>Musterlösung ${icon('down',18)}</summary>${snippet(answer,lesson.file)}</details>
+      <details><summary>${t('Musterlösung','Sample solution')} ${icon('down',18)}</summary>${snippet(answer,lesson.file)}</details>
     </aside>`:''}
-    <button data-action="submit" class="primary" ${!ready()||result?'disabled':''}>Prüfen</button>
+    <button data-action="submit" class="primary" ${!ready()||result?'disabled':''}>${t('Prüfen','Check')}</button>
   </section>`
 }
 
@@ -330,18 +354,18 @@ function exercise() {
   if (run.task.type) return workshop()
   const {lesson,task,index,choices,selected,result} = run
   const ok = result==='good', wrong = result==='wrong'
-  const heading = ok ? icon('check',30)+'Richtig!' : wrong ? icon('bulb',30)+'Fast!' : lesson.title
+  const heading = ok ? icon('check',30)+t('Richtig!','Correct!') : wrong ? icon('bulb',30)+t('Fast!','Almost!') : lesson.title
   const info = ok ? task.why : wrong ? task.hint : task.ask
   const stacked = choices.some(s=>s.length>7)
   const answers = choices.map((c,i)=>`<button class="choice" data-action="choice:${i}" aria-pressed="${c===selected}">${escape(c)}</button>`).join('')
   return `<section class="task panel ${result||''}">
     ${taskHeader()}
-    <div aria-live="polite"><h1>${heading}</h1><p>${info}</p></div>
+    <div aria-live="polite"><h1>${heading}</h1><p>${escape(info)}</p></div>
     ${courseScene(course,worldOf(index),lesson.prop,ok)}
     ${snippet(task.code,lesson.file)}
     ${ok&&!task.code.includes('§')?`<div class="solution">${icon('check',19)}${escape(selected)}</div>`:''}
-    ${ok ? action('again',icon('retry')+' Nochmal üben','secondary') : `<div class="choices ${stacked?'stacked':''}">${answers}</div>`}
-    <button data-action="submit" class="primary" ${!selected?'disabled':''}>${ok?'Weiter':wrong?'Nochmal versuchen':'Prüfen'}</button>
+    ${ok ? action('again',icon('retry')+t(' Nochmal üben',' Practice again'),'secondary') : `<div class="choices ${stacked?'stacked':''}">${answers}</div>`}
+    <button data-action="submit" class="primary" ${!selected?'disabled':''}>${ok?t('Weiter','Continue'):wrong?t('Nochmal versuchen','Try again'):t('Prüfen','Check')}</button>
   </section>`
 }
 function submit() {
@@ -374,12 +398,12 @@ function nextLesson() {
 function finish() {
   const w = worldOf(run.index)
   const next = nextLesson()
-  const title = run.practice?'Runde geschafft!':next<0?'Kurs geschafft!':progress(w)===worlds[w].total?'Welt geschafft!':'Lektion geschafft!'
+  const title = run.practice?t('Runde geschafft!','Round complete!'):next<0?t('Kurs geschafft!','Course complete!'):progress(w)===worlds[w].total?t('Welt geschafft!','World complete!'):t('Lektion geschafft!','Lesson complete!')
   return `<section class="finish panel">${courseScene(course,w,'flag',true)}
-    <h1>${title}</h1><p>${run.practice?run.list.length+' Aufgaben gelöst':run.lesson.title+' · '+run.lesson.ids.length+' von '+run.lesson.ids.length+' gelöst'}</p>
-    <div class="stats"><b>${course.title} · ${saved.solved.length} von ${ids.length}</b>${meter(saved.solved.length,ids.length)}</div>
-    ${run.practice?action('train','Zurück zum Üben'):next<0?action('map','Zum Lernpfad'):
-    action('continue','Weiter zu „'+lessons[next].title+'“')+action('map','Zum Lernpfad','secondary')}
+    <h1>${title}</h1><p>${run.practice?run.list.length+(run.list.length===1?t(' Aufgabe gelöst',' task solved'):t(' Aufgaben gelöst',' tasks solved')):run.lesson.title+' · '+solved(run.lesson.ids.length,run.lesson.ids.length)}</p>
+    <div class="stats"><b>${course.title} · ${fraction(saved.solved.length,ids.length)}</b>${meter(saved.solved.length,ids.length)}</div>
+    ${run.practice?action('train',t('Zurück zum Üben','Back to practice')):next<0?action('map',t('Zum Lernpfad','Learning path')):
+    action('continue',t(`Weiter zu „${lessons[next].title}“`,`Continue to “${lessons[next].title}”`))+action('map',t('Zum Lernpfad','Learning path'),'secondary')}
   </section>`
 }
 function render(view=page) {
@@ -391,20 +415,27 @@ function render(view=page) {
   app.className='view-'+page
   app.innerHTML = (focus ? ({intro:introduction,task:exercise,finish})[page]() :
     `<div class="shell">${courses()}${page==='train'?train():mapView()}${tabs()}</div>`) +
-    (storageOK?'':'<p role="alert">Speichern fehlgeschlagen. Dein Fortschritt bleibt nur in dieser Sitzung erhalten.</p>')
+    (storageOK?'':`<p role="alert">${t('Speichern fehlgeschlagen. Dein Fortschritt bleibt nur in dieser Sitzung erhalten.','Could not save. Your progress will only last for this session.')}</p>`)
   if (!focus) app.querySelector('.library').scrollTop = libraryScroll
   updateStatus()
   if (changed||focus) window.scrollTo(0,0)
 }
-function popup(title,body) {
-  modal.innerHTML = `<header><h2 id="modal-title">${title}</h2>${small('dismiss','close','Schließen')}</header>${body}`
+function difficulty() {
+  popup('levels',t('Schwierigkeit','Difficulty'),tiers())
+}
+function lessonHelp() {
+  popup('help',run.lesson.title,`<p>${escape(run.lesson.intro)}</p><h3>${t('So funktioniert es','How it works')}</h3><p>${escape(run.task.learn)}</p>${snippet(run.task.example,t('GDScript · Beispiel','GDScript · Example'))}${action('dismiss',t('Zurück zur Aufgabe','Back to task'))}`)
+}
+function popup(kind,title,body) {
+  modal.dataset.kind=kind
+  modal.innerHTML = `<header>${languagePicker()}${small('dismiss','close',t('Schließen','Close'))}</header><h2 id="modal-title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
 }
 function offlineInfo() {
-  const status = {loading:'Offline-Dateien werden geladen …',ready:'Offline bereit',error:'Offline-Dateien fehlen'}[offline]
-  popup(status,`<p>${offline==='ready'?'Alle sieben Kurse sind auf diesem Gerät gespeichert.':'Öffne die App über HTTPS mit Internetverbindung und warte, bis die Wolke einen Haken zeigt.'}</p>
-    <h3>Auf dem iPhone</h3><p>Wähle in Safari „Teilen“ und „Zu Home-Bildschirm hinzufügen“. Aktiviere „Als Web-App öffnen“, falls angezeigt. Starte die App dort einmal online und prüfe den Haken erneut.</p>
-    <p>Der Lernstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren.</p>${offline==='error'?action('reload','Neu laden'):''}`)
+  const status = {loading:t('Offline-Dateien werden geladen …','Downloading offline files …'),ready:t('Offline bereit','Ready offline'),error:t('Offline-Dateien fehlen','Offline files missing')}[offline]
+  popup('offline',status,`<p>${offline==='ready'?t('Alle sieben Kurse sind auf diesem Gerät gespeichert.','All seven courses are saved on this device.'):t('Öffne die App über HTTPS mit Internetverbindung und warte, bis die Wolke einen Haken zeigt.','Open the app over HTTPS while online and wait for a check mark on the cloud.')}</p>
+    <h3>${t('Auf dem iPhone','On iPhone')}</h3><p>${t('Wähle in Safari „Teilen“ und „Zu Home-Bildschirm hinzufügen“. Aktiviere „Als Web-App öffnen“, falls angezeigt. Starte die App dort einmal online und prüfe den Haken erneut.','In Safari, choose “Share” and “Add to Home Screen”. Enable “Open as Web App” if available. Launch the app from there once while online and check the cloud again.')}</p>
+    <p>${t('Der Lernstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren.','Progress is stored locally. Clearing website data erases it.')}</p>${offline==='error'?action('reload',t('Neu laden','Reload')):''}`)
 }
 function pick(i) {
   saved.lesson = i
@@ -426,14 +457,14 @@ document.addEventListener('click',e=>{
     case 'offline': return offlineInfo()
     case 'reload': return location.reload()
     case 'solve': return render('task')
-    case 'help': return popup(run.lesson.title,`<p>${escape(run.lesson.intro)}</p><h3>So funktioniert es</h3><p>${escape(run.task.learn)}</p>${snippet(run.task.example,'GDScript · Beispiel')}${action('dismiss','Zurück zur Aufgabe')}`)
+    case 'help': return lessonHelp()
     case 'chapter': {
       if (lessons[saved.lesson].chapter===n) return
       const {indices} = worlds[worldOf(saved.lesson)].chapters[n]
       return pick(indices.find(i=>count(i)<taskIds(i).length)??indices[0])
     }
     case 'course': return selectCourse(arg)
-    case 'levels': return popup('Schwierigkeit',tiers())
+    case 'levels': return difficulty()
     case 'courses': case 'map': case 'train': return render(cmd)
     case 'tier': {
       const first = worlds[n].indices.find(i=>count(i)<taskIds(i).length)
@@ -467,6 +498,53 @@ document.addEventListener('click',e=>{
   }
 })
 
+document.addEventListener('change', event => {
+  if (!event.target.matches('.language select')) return
+  const details = [...app.querySelectorAll('details')].map(el => el.open)
+  const field = app.querySelector('#draft')
+  const selection = field && [field.selectionStart,field.selectionEnd,field.selectionDirection]
+  const editorScroll = field?.scrollTop
+  const scroll = window.scrollY
+  const dialogScroll = modal.scrollTop
+  setLanguage(event.target.value)
+  try { localStorage.setItem(languageKey,language) } catch { storageOK=false }
+  catalog=currentCatalog()
+  bindCourse(course.id)
+  if (['intro','task','finish'].includes(page)) {
+    const task = course.questions[run.id].task
+    // Keep the shuffle, selection and edits intact across both translations.
+    if (task.options) {
+      const translateChoice = value => task.options[run.task.options.indexOf(value)]
+      run.choices = run.choices.map(translateChoice)
+      if (run.selected!==null) run.selected = translateChoice(run.selected)
+    }
+    if (task.type==='order' && task.code!==run.task.code) {
+      const before = run.task.code.split('\n')
+      const after = task.code.split('\n')
+      run.lines = run.lines.map(line=>after[before.indexOf(line)])
+    }
+    run.lesson = lessons[run.index]
+    run.task = task
+    if (task.type && run.result==='wrong') run.feedback=checkChallenge(run)
+  }
+  toolbar()
+  render()
+  app.querySelectorAll('details').forEach((el,i)=>el.open=details[i])
+  if (field) {
+    const draft = app.querySelector('#draft')
+    draft.setSelectionRange(...selection)
+    draft.scrollTop=editorScroll
+  }
+  if (modal.open) {
+    const dialogs={offline:offlineInfo,help:lessonHelp,levels:difficulty}
+    dialogs[modal.dataset.kind]()
+    modal.scrollTop=dialogScroll
+  }
+  window.scrollTo(0,scroll)
+  document.querySelector(modal.open?'dialog select':'.toolbar select').focus({preventScroll:true})
+})
+
+toolbar()
 render()
 async function checkCache() {
   const existing = await navigator.serviceWorker.getRegistration()
@@ -486,7 +564,7 @@ async function setup() {
     offline = ready?'ready':'error'
   } catch { offline='error' }
   updateStatus()
-  if (modal.open && !modal.querySelector('.tiers') && page!=='task') offlineInfo()
+  if (modal.open && modal.dataset.kind==='offline') offlineInfo()
 }
 setup()
 window.addEventListener('online', setup)

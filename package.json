@@ -2,6 +2,6 @@
  "name":"godotlingo",
  "type":"module",
  "private":true,
- "scripts":{"start":"node serve.mjs","test":"node test.mjs"},
+ "scripts":{"start":"node serve.mjs","test":"node test.mjs","test:en":"node test.mjs en"},
  "devDependencies":{"playwright":"1.66.0"}
 }

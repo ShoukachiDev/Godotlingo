@@ -4,6 +4,7 @@ import { exercises } from './exercises.js'
 import { challenges } from './challenges.js'
 import { lessons, worlds } from './course.js'
 import { genres } from './genres.js'
+import { english } from './english.js'
 
 // Keep the original Platformer numbering and storage key across upgrades.
 const platformer = { id:'platformer', title:'Platformer', lessons, worlds, dimension:'2D' }
@@ -103,3 +104,40 @@ export const catalog = [
     worlds:worlds.map(({title},i)=>({title, subtitle:genre.topics[i], points:paths[i]}))
   }))
 ].map(courseData)
+
+// Localize after assigning IDs so translations cannot affect progress or task order.
+const translate = text => Object.hasOwn(english,text) ? english[text] : undefined
+const translateCode = source => source.replace(/"([^"\n]*)"/g, (literal, value) =>
+  translate(value) ? JSON.stringify(translate(value)) : literal)
+
+function englishTask(task) {
+  const result = {...task, code:translateCode(task.code), example:translateCode(task.example)}
+  for (const key of ['learn','ask','hint','why']) result[key] = translate(task[key])
+  if (task.options && !task.code.includes('§')) {
+    result.options = task.options.map(value => translate(value) ?? value)
+  }
+  if (task.fix) result.fix = translateCode(task.fix)
+  if (task.type==='write') {
+    // Keep a valid draft valid when the prompt switches languages mid-answer.
+    const originals = [task.code,...task.alternatives]
+    const solutions = new Set([...originals,...originals.map(translateCode)])
+    task.alternatives = [...solutions].filter(code=>code!==task.code)
+    result.alternatives = [...solutions].filter(code=>code!==result.code)
+  }
+  return result
+}
+
+export const englishCatalog = catalog.map(course => {
+  const questions = course.questions.map(({index,task}) => ({index,task:englishTask(task)}))
+  const lessons = course.lessons.map(lesson => ({
+    ...lesson, title:translate(lesson.title), intro:translate(lesson.intro),
+    tasks:lesson.ids.map(id => questions[id].task)
+  }))
+  const worlds = course.worlds.map(world => ({
+    ...world, title:translate(world.title), subtitle:translate(world.subtitle),
+    ...(world.name && {name:translate(world.name)}),
+    chapters:world.chapters.map(chapter => ({...chapter,title:translate(chapter.title)}))
+  }))
+  return {...course, title:translate(course.title), questions, lessons, worlds,
+    ...(course.topics && {topics:course.topics.map(translate)})}
+})
